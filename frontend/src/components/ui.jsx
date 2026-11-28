@@ -42,7 +42,8 @@ export function Button({ kind = "primary", size = "md", className, busy, busyLab
     danger: "bg-err text-white hover:brightness-90 disabled:opacity-50",
     dangerText: "text-err hover:underline underline-offset-4",
   };
-  const sizes = { sm: "min-h-11 px-3.5 text-sm", md: "min-h-12 px-5 text-base", lg: "min-h-[52px] px-6 text-[17px]" };
+  // Phones get the 44 px minimum (denser screens); desktop keeps the roomier heights.
+  const sizes = { sm: "min-h-11 px-3.5 text-sm", md: "min-h-11 px-4 text-base md:min-h-12 md:px-5", lg: "min-h-12 px-5 fs-17 md:min-h-[52px] md:px-6" };
   return (
     <button className={cx(base, kinds[kind], kind === "text" || kind === "dangerText" ? "min-h-11 px-1" : sizes[size], className)} disabled={busy || rest.disabled} aria-busy={busy || undefined} {...rest}>
       {busy ? <Icon name="loader" className="size-5 animate-spin" /> : icon ? <Icon name={icon} className="size-5" /> : null}
@@ -172,8 +173,8 @@ export function StateBlock({ icon, tone = "soft", title, children, actions, note
         {tone === "soft" && <span className="absolute inset-4 animate-[spin_18s_linear_infinite] rounded-full border-2 border-dashed border-primary/40" aria-hidden />}
         <Icon name={icon} className="relative size-12" strokeWidth={2.2} />
       </m.div>
-      <h2 className="display mt-6 text-[22px] leading-7">{title}</h2>
-      {children && <p className="mt-3 max-w-sm text-[17px] leading-relaxed text-ink/85">{children}</p>}
+      <h2 className="display mt-6 fs-22 leading-7">{title}</h2>
+      {children && <p className="mt-3 max-w-sm fs-17 leading-relaxed text-ink/85">{children}</p>}
       {actions && <div className="mt-6 flex w-full max-w-sm flex-col gap-3">{actions}</div>}
       {note && <p className="mt-4 text-sm text-primary">{note}</p>}
     </m.div>
@@ -201,7 +202,7 @@ export function OfflineBanner() {
   const { online, offlineSince } = useApp();
   if (online) return null;
   return (
-    <div role="status" className="sticky top-0 z-40 flex items-center gap-3 bg-inverse px-4 py-3 text-[15px] font-medium text-on-inverse">
+    <div role="status" className="sticky top-0 z-40 flex items-center gap-3 bg-inverse px-4 py-3 fs-15 font-medium text-on-inverse">
       <Icon name="wifiOff" className="size-5 shrink-0" />
       <span>Offline.{offlineSince ? ` Showing reports from ${offlineSince}.` : " Posting and voting come back when you reconnect."}</span>
     </div>
@@ -227,7 +228,7 @@ export function Toasts() {
                 animate={{ opacity: 1, y: 0, scale: 1, transition: spring }}
                 exit={{ opacity: 0, y: 12, scale: 0.98, transition: exit() }}
                 className={cx(
-                  "pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-3.5 py-3 text-[15px] font-semibold",
+                  "pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-3.5 py-3 fs-15 font-semibold",
                   bad ? cx("border-[1.5px] bg-surface shadow-3", t.kind === "error" ? "border-err text-err" : "border-warn text-warn-ink") : "glass text-ink",
                 )}
               >
@@ -349,7 +350,7 @@ export function Tip({ label, children, side = "left" }) {
     <RTooltip.Root>
       <RTooltip.Trigger asChild>{children}</RTooltip.Trigger>
       <RTooltip.Portal>
-        <RTooltip.Content data-module={module} side={side} sideOffset={6} className="z-[70] rounded-lg bg-inverse px-2.5 py-1.5 text-[13px] font-semibold text-on-inverse shadow-2">
+        <RTooltip.Content data-module={module} side={side} sideOffset={6} className="z-[70] rounded-lg bg-inverse px-2.5 py-1.5 fs-13 font-semibold text-on-inverse shadow-2">
           {label}
           <RTooltip.Arrow className="fill-inverse" />
         </RTooltip.Content>
@@ -371,7 +372,7 @@ export function Field({ label, hint, error, children, id, className, trailing })
     <div className={cx("space-y-2", className)}>
       {label && (
         <div className="flex items-center justify-between gap-2">
-          <label className="block text-[15px] font-bold" htmlFor={id}>
+          <label className="block fs-15 font-bold" htmlFor={id}>
             {label}
           </label>
           {trailing}
@@ -395,8 +396,8 @@ export function Field({ label, hint, error, children, id, className, trailing })
 export const inputBase =
   "block w-full rounded-lg border-[1.5px] border-line bg-surface px-3.5 text-ink placeholder:text-ink/45 " +
   "focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink aria-[invalid=true]:border-err disabled:bg-bg disabled:text-ink/55";
-export const inputCls = `${inputBase} min-h-[52px] py-2.5 text-[17px]`;
-export const textareaCls = (minH = "min-h-28") => `${inputBase} ${minH} py-2.5 text-[17px] leading-relaxed`;
+export const inputCls = `${inputBase} min-h-[52px] py-2.5 fs-17`;
+export const textareaCls = (minH = "min-h-28") => `${inputBase} ${minH} py-2.5 fs-17 leading-relaxed`;
 
 // Select (Radix): pages keep writing <option> children and onChange(e) like a native select; this wrapper turns
 // them into Radix items. Radix reserves "" for "no value", so an enabled "" option (e.g. "All categories") is
@@ -423,7 +424,7 @@ export function Select({ className, children, compact, value, onChange, id, disa
       <RSelect.Trigger
         id={id}
         aria-label={rest["aria-label"]}
-        className={cx(inputBase, "relative flex items-center gap-2 pr-10 text-left data-[placeholder]:text-ink/55", compact ? "min-h-11 py-1.5 pl-3 text-sm" : "min-h-[52px] py-2.5 text-[17px]")}
+        className={cx(inputBase, "relative flex items-center gap-2 pr-10 text-left data-[placeholder]:text-ink/55", compact ? "min-h-11 py-1.5 pl-3 text-sm" : "min-h-[52px] py-2.5 fs-17")}
       >
         <span className="min-w-0 flex-1 truncate">
           <RSelect.Value placeholder={placeholder} />
@@ -450,7 +451,7 @@ export function Select({ className, children, compact, value, onChange, id, disa
                 key={it.value}
                 value={it.value}
                 disabled={it.disabled}
-                className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pl-9 pr-3 text-[15px] outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink/40 data-[highlighted]:bg-soft/60 data-[state=checked]:font-bold"
+                className="relative flex min-h-11 cursor-pointer select-none items-center rounded-lg py-2 pl-9 pr-3 fs-15 outline-none data-[disabled]:cursor-not-allowed data-[disabled]:text-ink/40 data-[highlighted]:bg-soft/60 data-[state=checked]:font-bold"
               >
                 <RSelect.ItemIndicator className="absolute left-2.5 inline-flex">
                   <Icon name="check" className="size-4 text-primary" strokeWidth={2.6} />
@@ -473,7 +474,8 @@ export function Select({ className, children, compact, value, onChange, id, disa
 // chosen button (relative to the row, so scrolling doesn't matter) and moved with a CSS transform. It is measured
 // after the first paint (free) and on a choice (the page is already laid out then), never during a page switch, so
 // it doesn't cost what Motion's layoutId did. Until it is measured the chosen button paints its own colour.
-export function Segmented({ options, value, onChange, label, className, dark }) {
+// `compact`: a slim version on phones (34 px tall, with an invisible 44 px tap area, .hit); normal from md up.
+export function Segmented({ options, value, onChange, label, className, dark, compact = false }) {
   const row = useRef(null);
   const [pos, setPos] = useState(null);
   const index = options.findIndex((o) => o.value === value);
@@ -498,11 +500,11 @@ export function Segmented({ options, value, onChange, label, className, dark }) 
   }, [index]);
   const fill = dark ? "bg-inverse" : "bg-primary";
   return (
-    <div ref={row} role="radiogroup" aria-label={label} className={cx("relative inline-flex rounded-xl border border-hair bg-surface p-1", className)}>
+    <div ref={row} role="radiogroup" aria-label={label} className={cx("relative inline-flex border border-hair bg-surface", compact ? "rounded-lg p-0.5 md:rounded-xl md:p-1" : "rounded-xl p-1", className)}>
       {pos && (
         <span
           aria-hidden
-          className={cx("pointer-events-none absolute bottom-1 left-0 top-1 rounded-lg transition-[transform,width] duration-300 ease-[cubic-bezier(0.2,0,0,1)]", fill)}
+          className={cx("pointer-events-none absolute left-0 transition-[transform,width] duration-300 ease-[cubic-bezier(0.2,0,0,1)]", compact ? "bottom-0.5 top-0.5 rounded-md md:bottom-1 md:top-1 md:rounded-lg" : "bottom-1 top-1 rounded-lg", fill)}
           style={{ width: pos.w, transform: `translateX(${pos.x}px)` }}
         />
       )}
@@ -515,7 +517,8 @@ export function Segmented({ options, value, onChange, label, className, dark }) 
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative min-h-11 rounded-lg px-3.5 text-[15px] font-bold transition-colors duration-200",
+              "relative font-bold transition-colors duration-200",
+              compact ? "hit min-h-[30px] min-w-9 rounded-md px-2.5 fs-13 md:min-h-11 md:min-w-11 md:rounded-lg md:px-3.5 md:fs-15" : "min-h-11 min-w-11 rounded-lg px-3.5 fs-15",
               on ? cx(dark ? "text-on-inverse" : "text-on-primary", !pos && fill) : "text-ink hover:bg-soft/50",
             )}
           >
@@ -544,10 +547,10 @@ export function Tabs({ tabs, value, onChange, className, label, children }) {
         {tabs.map((t) => {
           const on = value === t.value;
           return (
-            <RTabs.Trigger key={t.value} value={t.value} className={cx("relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-base font-bold transition-colors duration-200", on ? "text-on-primary" : "text-ink hover:bg-soft/40")}>
+            <RTabs.Trigger key={t.value} value={t.value} className={cx("relative flex min-h-11 md:min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-base font-bold transition-colors duration-200", on ? "text-on-primary" : "text-ink hover:bg-soft/40")}>
               <span className="relative">{t.label}</span>
               {t.badge ? (
-                <span className={cx("num relative grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[13px] font-bold", on ? "bg-on-primary text-primary" : "bg-err text-white")}>{t.badge}</span>
+                <span className={cx("num relative grid h-6 min-w-6 place-items-center rounded-full px-1.5 fs-13 font-bold", on ? "bg-on-primary text-primary" : "bg-err text-white")}>{t.badge}</span>
               ) : null}
             </RTabs.Trigger>
           );
@@ -564,7 +567,7 @@ export function Tabs({ tabs, value, onChange, className, label, children }) {
 
 export function Checkbox({ checked, onChange, label, id, className }) {
   return (
-    <label className={cx("inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] font-semibold", className)} htmlFor={id}>
+    <label className={cx("inline-flex min-h-11 cursor-pointer items-center gap-2.5 fs-15 font-semibold", className)} htmlFor={id}>
       <span className="relative grid size-6 place-items-center">
         <input id={id} type="checkbox" className="peer absolute inset-0 cursor-pointer appearance-none rounded-md border-[1.5px] border-line bg-surface checked:border-primary checked:bg-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <Icon name="check" className="pointer-events-none relative size-4 text-on-primary opacity-0 peer-checked:opacity-100" strokeWidth={3} />
@@ -683,7 +686,7 @@ export function Avatar({ text, className, icon, src, alt = "" }) {
       className={cx(
         "relative grid shrink-0 place-items-center overflow-hidden rounded-full font-bold",
         !/(^|\s)size-/.test(className || "") && "size-10",
-        !/(^|\s)text-(\[\d|xs|sm|base|lg|xl)/.test(className || "") && "text-base",
+        !/(^|\s)(text-(\[\d|xs|sm|base|lg|xl)|fsd?-\d)/.test(className || "") && "text-base",
         /(^|\s)bg-/.test(className || "") ? "" : "bg-soft text-primary",
         className,
       )}
@@ -718,7 +721,7 @@ export function FormHeader({ title, note, onClose, stamp }) {
         </button>
         {stamp && <span className="num rounded-full bg-on-inverse/15 px-3 py-1.5 text-sm font-bold">{stamp}</span>}
       </div>
-      <h1 className="display mt-2 text-[21px] leading-7 [text-wrap:pretty]">{title}</h1>
+      <h1 className="display mt-2 fs-21 leading-7 [text-wrap:pretty]">{title}</h1>
       {note && (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-on-inverse/85">
           <Icon name="lock" className="size-4" />

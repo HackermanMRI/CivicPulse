@@ -51,7 +51,7 @@ function ReasonBox({ label, kind = "primary", action, onDone, placeholder, note 
 function Table({ head, children, className }) {
   return (
     <div className={cx("overflow-x-auto rounded-2xl border border-line bg-surface", className)}>
-      <table className="w-full text-[15px]">
+      <table className="w-full fs-15">
         <thead>
           <tr className="border-b border-line text-left text-sm text-primary">
             {head.map((h) => (
@@ -114,8 +114,8 @@ function ReportDetail({ id, onChanged }) {
           <h2 className="display text-xl">
             {shortId(r.id)} · {r.category?.name_en || "Price report"} {r.is_seed && <DemoBadge />}
           </h2>
-          <p className="text-[15px]">
-            {r.ward?.name_en || "Outside the pilot area"}
+          <p className="fs-15">
+            {r.ward?.name_en || "Outside our service area"}
             {r.gps_accuracy_m != null && ` · GPS ± ${Math.round(r.gps_accuracy_m)} m`} · by{" "}
             {r.reporter ? (
               <Link to={`/admin/users/${r.reporter.id}`} className="font-bold underline">
@@ -139,7 +139,7 @@ function ReportDetail({ id, onChanged }) {
           {r.visibility_reason && <p className="text-sm">Hidden because: “{r.visibility_reason}”</p>}
         </div>
       </div>
-      {r.description && <p className="rounded-xl bg-surface px-4 py-3 text-[15px] leading-relaxed">{r.description}</p>}
+      {r.description && <p className="rounded-xl bg-surface px-4 py-3 fs-15 leading-relaxed">{r.description}</p>}
       {res?.components && (
         <div>
           <Segmented
@@ -165,7 +165,7 @@ function ReportDetail({ id, onChanged }) {
           <h3 className="font-bold">Abuse reports</h3>
           {r.abuse_reports.map((a) => (
             <div key={a.id} className="space-y-2 rounded-xl bg-surface p-3">
-              <p className="text-[15px]">
+              <p className="fs-15">
                 “{a.reason}” · <b>{a.state}</b> · {fmtDateTime(a.created_at)}
               </p>
               {a.state === "open" && <ReasonBox label="Mark reviewed" kind="line" placeholder="What did you decide?" note="Saved in the audit log." action={(reason) => api(`/api/admin/abuse/${a.id}/review`, { method: "POST", body: { reason } })} onDone={reload} />}
@@ -205,7 +205,7 @@ function ReportReview({ counts, refreshCounts }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="display text-[28px]">Report review</h1>
+        <h1 className="display fsd-28">Report review</h1>
         <Segmented
           label="Queue"
           value={filter}
@@ -224,7 +224,7 @@ function ReportReview({ counts, refreshCounts }) {
         <div className="min-w-0">
           {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
           {list.loading && <Skeleton className="h-64 rounded-2xl" />}
-          {list.data?.length === 0 && <p className="rounded-2xl border border-line bg-surface p-6 text-center text-[15px]">Nothing in this queue.</p>}
+          {list.data?.length === 0 && <p className="rounded-2xl border border-line bg-surface p-6 text-center fs-15">Nothing in this queue.</p>}
           {list.data?.length > 0 && (
             <Table head={["Report", "Category", "Flags", "Posted"]}>
               {list.data.map((r) => (
@@ -275,7 +275,7 @@ function AlertDetail({ id, onSolved }) {
       <h2 className="display text-xl">{data.kind === "pair_agreement" ? "Pair agreement (possible vote ring)" : "Device rule violation"}</h2>
       <section className="rounded-2xl border border-line bg-surface p-4">
         <h3 className="font-bold">Accounts</h3>
-        <ul className="mt-2 space-y-1 text-[15px]">
+        <ul className="mt-2 space-y-1 fs-15">
           {data.users.map(
             (u) =>
               u && (
@@ -316,7 +316,7 @@ function AlertDetail({ id, onSolved }) {
           <ReasonBox
             label="Mark solved"
             placeholder="What did you find?"
-            note="No score or reputation changes automatically (P5)."
+            note="No score or reputation changes automatically."
             action={(note) => api(`/api/admin/alerts/${id}/solve`, { method: "POST", body: { outcome, note } })}
             onDone={() => {
               toast("Alert solved.", "ok");
@@ -325,7 +325,7 @@ function AlertDetail({ id, onSolved }) {
           />
         </>
       ) : (
-        <p className="rounded-xl bg-surface p-4 text-[15px]">
+        <p className="rounded-xl bg-surface p-4 fs-15">
           Solved: <b>{data.outcome?.replace("_", " ")}</b>. Note: {data.note}
         </p>
       )}
@@ -340,13 +340,13 @@ function CollusionAlerts({ refreshCounts }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="display text-[28px]">Collusion alerts</h1>
+        <h1 className="display fsd-28">Collusion alerts</h1>
         <Segmented label="Alert status" value={status} onChange={(v) => { setStatus(v); setSel(null); }} options={[{ value: "open", label: "Open" }, { value: "solved", label: "Solved" }]} />
       </div>
       <div className="mt-5 grid gap-6 xl:grid-cols-[5fr_7fr]">
         <div className="min-w-0">
           {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
-          {list.data?.length === 0 && <p className="rounded-2xl border border-line bg-surface p-6 text-center text-[15px]">No alerts here.</p>}
+          {list.data?.length === 0 && <p className="rounded-2xl border border-line bg-surface p-6 text-center fs-15">No alerts here.</p>}
           {list.data?.length > 0 && (
             <Table head={["Alert", "Accounts", "Reports", "Raised"]}>
               {list.data.map((a) => (
@@ -386,7 +386,7 @@ function Accounts() {
   const list = useData(() => api("/api/admin/users", { query: { q: search } }), [search]);
   return (
     <>
-      <h1 className="display text-[28px]">Accounts</h1>
+      <h1 className="display fsd-28">Accounts</h1>
       <form
         className="mt-4 flex max-w-xl gap-2"
         onSubmit={(e) => {
@@ -429,10 +429,10 @@ function UserPage({ id }) {
         ← All accounts
       </button>
       <div>
-        <h1 className="display text-[28px]">
+        <h1 className="display fsd-28">
           {u.display_name || "deleted"} {u.is_seed && <DemoBadge />}
         </h1>
-        <p className="num mt-1 text-[15px] text-primary">
+        <p className="num mt-1 fs-15 text-primary">
           {u.phone || "no phone"} · {u.role} · {u.state} · reputation {n2(u.rep)} (α {n2(u.alpha)}, β {n2(u.beta)}, u {n2(u.rep_uncertainty)}) · {u.devices} device(s) · since {fmtDateTime(u.created_at)}
         </p>
       </div>
@@ -441,7 +441,7 @@ function UserPage({ id }) {
           label={suspended ? "Reinstate" : "Suspend"}
           kind={suspended ? "primary" : "danger"}
           placeholder={suspended ? "Why are you reinstating this account?" : "Why are you suspending this account?"}
-          note="Suspending blocks login and new actions; old reports and votes stay (W3)."
+          note="Suspending blocks login and new actions; old reports and votes stay."
           action={(reason) => api(`/api/admin/users/${id}/${suspended ? "reinstate" : "suspend"}`, { method: "POST", body: { reason } })}
           onDone={() => {
             toast("Saved.", "ok");
@@ -493,8 +493,8 @@ function Audit() {
   const list = useData(() => api("/api/admin/audit", { query: applied }), [applied]);
   return (
     <>
-      <h1 className="display text-[28px]">Audit log</h1>
-      <p className="mt-1 text-[15px] text-primary">Append-only. Every admin action, with who, when and why.</p>
+      <h1 className="display fsd-28">Audit log</h1>
+      <p className="mt-1 fs-15 text-primary">Append-only. Every admin action, with who, when and why.</p>
       <form
         className="mt-4 grid gap-2 sm:grid-cols-5"
         onSubmit={(e) => {
@@ -561,7 +561,7 @@ export default function Admin() {
             return (
               <Link key={to} to={to} aria-current={on ? "page" : undefined} className={cx("flex min-h-12 shrink-0 items-center justify-between gap-3 rounded-xl px-3.5 font-bold", on ? "bg-primary text-on-primary" : "text-on-inverse/90 hover:bg-on-inverse/10")}>
                 {label}
-                {n ? <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-err px-1.5 text-[13px]">{n}</span> : null}
+                {n ? <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-err px-1.5 fs-13">{n}</span> : null}
               </Link>
             );
           })}

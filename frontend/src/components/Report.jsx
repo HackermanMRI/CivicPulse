@@ -30,12 +30,12 @@ const STATUS_RING = {
 };
 
 function wardLine(r) {
-  return r.ward?.name_en || "Outside the pilot area";
+  return r.ward?.name_en || "Outside our service area";
 }
 
 function LiveChip({ at }) {
   return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-live/12 px-2.5 text-[12.5px] font-extrabold text-live-text">
+    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-live/12 px-2.5 fs-12.5 font-extrabold text-live-text">
       <span className="cp-live-dot" aria-hidden />
       LIVE · {ago(at)}
     </span>
@@ -51,18 +51,18 @@ function ReporterRow({ r, fresh, right }) {
   const name = r.reporter?.display_name || "Reporter unavailable";
   const person = r.results_visible ? r.results?.reporter : null;
   return (
-    <div className="flex items-center gap-3 px-4 pb-3 pt-3.5">
+    <div className="flex items-center gap-2.5 px-3.5 py-2.5 md:gap-3 md:px-4 md:pb-3 md:pt-3.5">
       <span className="relative shrink-0">
         {fresh && <span className="cp-live-ring" aria-hidden />}
         {r.results_visible ? (
-          <Avatar text={r.reporter?.initials || initials(name)} src={person?.avatar_url} className="bg-cat/15 text-cat-text" />
+          <Avatar text={r.reporter?.initials || initials(name)} src={person?.avatar_url} className="size-9 bg-cat/15 text-cat-text md:size-10" />
         ) : (
-          <Avatar icon className="bg-cat/15 text-cat-text" />
+          <Avatar icon className="size-9 bg-cat/15 text-cat-text md:size-10" />
         )}
       </span>
       <div className="min-w-0 flex-1">
         {/* No overflow clipping on this line, so the name's 44 px tap area (.hit) isn't cut off; the name itself truncates. */}
-        <p className="flex min-w-0 items-center gap-2 text-[16.5px] font-bold leading-6">
+        <p className="flex min-w-0 items-center gap-2 fs-16.5 font-bold leading-6">
           {person?.id ? (
             <button onClick={() => navigate(profilePath(person.id))} className="hit relative min-w-0 text-left underline-offset-4 hover:underline">
               <span className="block truncate">{name}</span>
@@ -72,7 +72,7 @@ function ReporterRow({ r, fresh, right }) {
           )}
           {r.is_seed && <DemoBadge explain />}
         </p>
-        <p className="truncate text-[13.5px] text-muted">
+        <p className="truncate fs-13.5 text-muted">
           {wardLine(r)}
           {!fresh && ` · ${ago(r.submitted_at)}`}
         </p>
@@ -86,8 +86,8 @@ function Reputation({ r }) {
   const rep = r.results?.reporter?.reputation_display;
   return (
     <m.span className="shrink-0 text-right leading-tight" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={enter()}>
-      <span className="num block text-[22px] font-extrabold text-st-high">{rep ?? "—"}</span>
-      <span className="block text-[12.5px] text-muted">Reputation</span>
+      <span className="num block fs-22 font-extrabold text-st-high">{rep ?? "—"}</span>
+      <span className="block fs-12.5 text-muted">Reputation</span>
     </m.span>
   );
 }
@@ -99,8 +99,8 @@ function CategoryChip({ category }) {
         <Icon name={categoryIcon(category?.code)} className="size-4" strokeWidth={2.4} />
       </span>
       <span className="leading-none">
-        <span className="display block text-[15.5px]">{category?.name_en}</span>
-        <span className="mt-0.5 block text-[13px] text-white/90" lang="bn">
+        <span className="display block fs-15.5">{category?.name_en}</span>
+        <span className="mt-0.5 block fs-13 text-white/90" lang="bn">
           {category?.name_bn}
         </span>
       </span>
@@ -109,7 +109,7 @@ function CategoryChip({ category }) {
 }
 
 // Credibility ring: sweeps to its value once (B6). The number is shown straight away and never counts up.
-export function ScoreRing({ value, status, size = 64, delay = REVEAL.ring, color, stroke = 7, textClass = "text-[21px]" }) {
+export function ScoreRing({ value, status, size = 64, delay = REVEAL.ring, color, stroke = 7, textClass = "fs-21" }) {
   const r = (size - stroke - 2) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, value ?? 0));
@@ -146,10 +146,10 @@ function Results({ r, onWhy }) {
           <m.span className="inline-block" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...pop, delay: REVEAL.details }}>
             <StatusChip status={res.status} size="sm" />
           </m.span>
-          <p className="num mt-1.5 text-[13.5px] leading-snug text-muted">
+          <p className="num mt-1.5 fs-13.5 leading-snug text-muted">
             Credibility {res.credibility_display ?? "—"} · Uncertainty {res.uncertainty_display ?? "—"}
           </p>
-          <button onClick={onWhy} className="hit relative mt-0.5 min-h-8 text-[13.5px] font-bold text-primary underline-offset-4 hover:underline">
+          <button onClick={onWhy} className="hit relative mt-0.5 min-h-8 fs-13.5 font-bold text-primary underline-offset-4 hover:underline">
             Why this score?
           </button>
         </div>
@@ -179,11 +179,11 @@ function VoteTiles({ votes }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...spring, delay: REVEAL.details + i * REVEAL.step }}
         >
-          <p className="text-[12.5px] font-semibold text-muted">{label}</p>
+          <p className="fs-12.5 font-semibold text-muted">{label}</p>
           {mode === "total" ? (
-            <p className="num text-[17px] font-extrabold">{votes.total}</p>
+            <p className="num fs-17 font-extrabold">{votes.total}</p>
           ) : (
-            <p className="num flex items-center gap-1 text-[15px] font-extrabold">
+            <p className="num flex items-center gap-1 fs-15 font-extrabold">
               <span className="text-ok">✓{votes.by_mode?.[mode]?.confirm ?? 0}</span>
               <span className="text-err">✕{votes.by_mode?.[mode]?.disagree ?? 0}</span>
             </p>
@@ -195,10 +195,10 @@ function VoteTiles({ votes }) {
 }
 
 function YourVote({ vote }) {
-  if (!vote) return <span className="text-[13px] font-semibold text-muted">Results are open to you</span>;
+  if (!vote) return <span className="fs-13 font-semibold text-muted">Results are open to you</span>;
   const color = vote.decision === "disagree" ? "text-err" : "text-ok";
   return (
-    <span className="text-[13px] font-bold">
+    <span className="fs-13 font-bold">
       You voted <span className={color}>{DECISION_PAST[vote.decision]}</span> · {MODE[vote.mode].toLowerCase()}
     </span>
   );
@@ -214,7 +214,7 @@ function VoteButtons({ r, online, onOpen, near }) {
   const off = !online || !r.can_vote;
   return (
     <div className="px-3 pt-2">
-      <p className="px-1 text-[14px] font-extrabold">
+      <p className="px-1 fs-14 font-extrabold">
         {!online ? "Voting needs internet. It comes back when you reconnect." : near ? "You're nearby. Can you check it?" : "Can you check it?"}
       </p>
       <div className="mt-2 grid grid-cols-[1.3fr_1fr_1fr] gap-2">
@@ -224,7 +224,7 @@ function VoteButtons({ r, online, onOpen, near }) {
             disabled={off}
             onClick={() => onOpen(r, mode)}
             className={cx(
-              "press flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-2 text-[14px] font-bold leading-tight disabled:cursor-not-allowed disabled:border-transparent disabled:bg-ink/[0.07] disabled:text-ink/45 disabled:shadow-none",
+              "press flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-2 fs-14 font-bold leading-tight disabled:cursor-not-allowed disabled:border-transparent disabled:bg-ink/[0.07] disabled:text-ink/45 disabled:shadow-none",
               i === 0
                 ? "bg-primary text-on-primary shadow-[0_8px_18px_-8px_color-mix(in_srgb,var(--primary)_85%,transparent)]"
                 : "border-[1.5px] border-primary/40 bg-surface text-ink hover:bg-soft/40",
@@ -241,7 +241,7 @@ function VoteButtons({ r, online, onOpen, near }) {
           </button>
         ))}
       </div>
-      <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px] text-muted">
+      <p className="mt-2 flex items-center gap-1.5 px-1 fs-13 text-muted">
         <Icon name="lock" className="size-3.5" />
         Scores, votes and image checks open after you vote.
       </p>
@@ -251,7 +251,7 @@ function VoteButtons({ r, online, onOpen, near }) {
 
 function PinButton({ saved, onClick }) {
   return (
-    <button onClick={onClick} aria-pressed={saved} aria-label={saved ? "Unpin" : "Pin"} className={cx("press inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-[14px] font-bold", saved ? "text-primary" : "text-ink")}>
+    <button onClick={onClick} aria-pressed={saved} aria-label={saved ? "Unpin" : "Pin"} className={cx("press inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 fs-14 font-bold", saved ? "text-primary" : "text-ink")}>
       <m.span key={String(saved)} initial={saved ? { scale: 0.4, rotate: -25 } : false} animate={{ scale: 1, rotate: 0 }} transition={pop} className="grid">
         <Icon name={saved ? "pinFilled" : "pin"} className="size-[22px]" />
       </m.span>
@@ -284,7 +284,7 @@ export const ReportCard = memo(function ReportCard({ report, onOpen, onSaved, vt
       style={catStyle(r.category?.code)}
       className="relative overflow-hidden rounded-3xl border border-hair bg-surface shadow-[0_1px_2px_rgb(var(--shadow-rgb)/0.1),0_16px_36px_-18px_color-mix(in_srgb,var(--cat)_60%,transparent)]"
     >
-      <span className="absolute inset-x-0 top-0 z-10 h-[3px] bg-gradient-to-r from-cat via-cat/70 to-transparent" aria-hidden />
+      <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px] bg-gradient-to-r from-cat via-cat/70 to-transparent" aria-hidden />
       <ReporterRow r={r} fresh={fresh} right={r.results_visible ? <Reputation r={r} /> : fresh ? <LiveChip at={r.submitted_at} /> : null} />
       <button className="press block w-full text-left" onClick={() => onOpen(r)} aria-label={`Open ${r.category?.name_en} report`}>
         <Photo src={r.photo_url} alt={`${r.category?.name_en} photo`} className="aspect-[4/3] w-full" placeholder="Report photo" vtName={vtName} drift>
@@ -292,24 +292,24 @@ export const ReportCard = memo(function ReportCard({ report, onOpen, onSaved, vt
           <CategoryChip category={r.category} />
         </Photo>
       </button>
-      <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+      <div className="flex flex-wrap gap-1.5 px-3.5 pt-2.5 md:px-4 md:pt-3">
         {dist != null && (
-          <span className="num inline-flex h-7 items-center gap-1 rounded-full bg-cat/12 px-2.5 text-[13px] font-bold text-cat-text">
+          <span className="num inline-flex h-7 items-center gap-1 rounded-full bg-cat/12 px-2.5 fs-13 font-bold text-cat-text">
             <Icon name="mapPin" className="size-3.5" strokeWidth={2.4} />
             {fmtDistance(dist)} from you
           </span>
         )}
-        <span className="num inline-flex h-7 items-center gap-1 rounded-full bg-ink/[0.06] px-2.5 text-[13px] font-bold">
+        <span className="num inline-flex h-7 items-center gap-1 rounded-full bg-ink/[0.06] px-2.5 fs-13 font-bold">
           <Icon name="clock" className="size-3.5" strokeWidth={2.4} />
           {fmtTime(r.submitted_at)}
         </span>
         {fresh && r.results_visible && <LiveChip at={r.submitted_at} />}
       </div>
-      <p className="line-clamp-3 px-4 pt-2 text-[16.5px] leading-relaxed">{r.description}</p>
+      <p className="line-clamp-3 px-3.5 pt-1.5 fs-16.5 leading-relaxed md:px-4 md:pt-2">{r.description}</p>
       {r.results_visible ? <Results r={r} onWhy={() => onOpen(r, null, "why")} /> : <VoteButtons r={r} online={online} onOpen={onOpen} near={dist != null && dist <= 500} />}
       <div className="flex items-center justify-between px-1.5 pb-1.5 pt-1">
         <PinButton saved={r.saved} onClick={toggleSave} />
-        <button onClick={() => onOpen(r, null, "verifications")} className="press inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-[14px] font-bold text-primary hover:bg-soft/40">
+        <button onClick={() => onOpen(r, null, "verifications")} className="press inline-flex min-h-12 items-center gap-2 rounded-xl px-3 fs-14 font-bold text-primary hover:bg-soft/40">
           <Icon name="camera" className="size-5" />
           See image verifications{r.results_visible && comments != null ? ` (${comments})` : ""}
         </button>
@@ -330,7 +330,7 @@ function VotesTable({ votes, myVote }) {
   return (
     <div className="rounded-2xl border border-hair bg-surface p-4">
       <h3 className="font-bold">Votes</h3>
-      <table className="mt-2 w-full text-[15px]">
+      <table className="mt-2 w-full fs-15">
         <thead>
           <tr className="text-left text-sm text-primary">
             <th className="w-1/4 py-1 font-semibold">
@@ -398,17 +398,17 @@ function Verifications({ comments, refEl }) {
   return (
     <section ref={refEl} className="tint border-t border-line/70 px-5 py-4 md:px-7">
       <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="display text-[17px]">Image verifications</span>
+        <span className="display fs-17">Image verifications</span>
         <span className="text-sm text-primary">Photos taken by people who voted on the spot</span>
       </h3>
       {comments.length === 0 ? (
-        <p className="mt-2 text-[15px] text-ink/80">No on-the-spot photos yet.</p>
+        <p className="mt-2 fs-15 text-ink/80">No on-the-spot photos yet.</p>
       ) : (
         <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
           {shown.map((c, i) => (
             <li key={i}>
               <Photo src={c.photo_url} alt={`Verification photo: ${DECISION[c.decision]}`} className="aspect-[4/3] w-full rounded-xl" placeholder="" />
-              <p className={cx("num mt-1.5 text-[13px] font-bold", c.decision === "disagree" ? "text-err" : "text-ok")}>
+              <p className={cx("num mt-1.5 fs-13 font-bold", c.decision === "disagree" ? "text-err" : "text-ok")}>
                 {c.decision === "disagree" ? "✕ Disputed" : c.decision === "fixed_now" ? "✓ Fixed now" : "✓ Confirmed"} · {fmtTime(c.created_at)}
               </p>
             </li>
@@ -480,7 +480,7 @@ function VoteFlow({ report, initialMode, onDone }) {
       {!upgrade && (
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Where are you?">
           {VOTE_BUTTONS.map(([m, label]) => (
-            <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cx("press min-h-[52px] rounded-xl border-[1.5px] px-2 text-[14px] font-bold leading-tight transition-colors duration-150", mode === m ? "border-primary bg-primary text-on-primary" : "border-primary/50 bg-surface text-ink")}>
+            <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={cx("press min-h-[52px] rounded-xl border-[1.5px] px-2 fs-14 font-bold leading-tight transition-colors duration-150", mode === m ? "border-primary bg-primary text-on-primary" : "border-primary/50 bg-surface text-ink")}>
               {label}
             </button>
           ))}
@@ -496,7 +496,7 @@ function VoteFlow({ report, initialMode, onDone }) {
       {mode && (
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What do you see?">
           {options.map((d) => (
-            <button key={d} role="radio" aria-checked={decision === d} onClick={() => setDecision(d)} className={cx("press min-h-11 rounded-full border-[1.5px] px-4 text-[15px] font-bold transition-colors duration-150", decision === d ? "border-inverse bg-inverse text-on-inverse" : "border-line bg-surface")}>
+            <button key={d} role="radio" aria-checked={decision === d} onClick={() => setDecision(d)} className={cx("press min-h-11 rounded-full border-[1.5px] px-4 fs-15 font-bold transition-colors duration-150", decision === d ? "border-inverse bg-inverse text-on-inverse" : "border-line bg-surface")}>
               {DECISION[d]}
             </button>
           ))}
@@ -541,7 +541,7 @@ function AbuseForm({ id, onDone }) {
         }
       }}
     >
-      <label htmlFor="abuse" className="block text-[15px] font-bold">
+      <label htmlFor="abuse" className="block fs-15 font-bold">
         What is wrong with this post?
       </label>
       <textarea id="abuse" className={textareaCls()} rows={3} minLength={5} maxLength={500} required value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -620,9 +620,9 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
           <>
             <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2">
               <Photo eager src={r.photo_url} alt="Report photo" className="aspect-[4/3] w-full md:aspect-auto md:min-h-[560px]" placeholder="Reporter's photo" vtName={instant ? "report-photo" : undefined}>
-                <span className="num absolute bottom-4 left-4 rounded-full bg-black/70 px-3 py-1.5 text-[13px] font-bold text-white backdrop-blur-sm">Taken {fmtLongStamp(r.submitted_at)}</span>
+                <span className="num absolute bottom-4 left-4 rounded-full bg-black/70 px-3 py-1.5 fs-13 font-bold text-white backdrop-blur-sm">Taken {fmtLongStamp(r.submitted_at)}</span>
                 {image && (
-                  <span className="num absolute bottom-4 right-4 rounded-full bg-surface px-3 py-1.5 text-[13px] font-bold text-ink shadow-1">
+                  <span className="num absolute bottom-4 right-4 rounded-full bg-surface px-3 py-1.5 fs-13 font-bold text-ink shadow-1">
                     {image.score_display >= 50 ? "Image matches category" : "Image may not match"} · {image.score_display}
                   </span>
                 )}
@@ -638,12 +638,12 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
                           onClose();
                           navigate(profilePath(res.reporter.id));
                         }}
-                        className="block max-w-full truncate text-left text-[17px] font-bold underline-offset-4 hover:underline"
+                        className="block max-w-full truncate text-left fs-17 font-bold underline-offset-4 hover:underline"
                       >
                         {r.reporter?.display_name || "Reporter unavailable"}
                       </button>
                     ) : (
-                      <p className="truncate text-[17px] font-bold">{r.reporter?.display_name || "Reporter unavailable"}</p>
+                      <p className="truncate fs-17 font-bold">{r.reporter?.display_name || "Reporter unavailable"}</p>
                     )}
                     <p className="text-sm text-primary">
                       {wardLine(r)} · {ago(r.submitted_at)}
@@ -656,9 +656,11 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cat text-white">
                     <Icon name={categoryIcon(r.category?.code)} className="size-5" strokeWidth={2.4} />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="display text-lg">{r.category?.name_en}</span>{" "}
-                    <span className="text-sm text-ink/70" lang="bn">
+                  {/* The name keeps at least ~10rem; when the status tag doesn't fit beside it, the tag wraps to its own line
+                      instead of sliding over a long name ("Deforestation"). */}
+                  <span className="min-w-0 flex-[1_1_10rem]">
+                    <span className="display block text-lg leading-tight">{r.category?.name_en}</span>
+                    <span className="block text-sm text-ink/70" lang="bn">
                       {r.category?.name_bn}
                     </span>
                   </span>
@@ -680,7 +682,7 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
                       ["Uncertainty", res.uncertainty_display, "bg-warn"],
                     ].map(([label, v, color]) => (
                       <div key={label}>
-                        <p className="flex justify-between text-[15px] font-bold">
+                        <p className="flex justify-between fs-15 font-bold">
                           {label} <span className="num">{v ?? "—"}</span>
                         </p>
                         <ScoreBar value={v} color={color} className="mt-1.5 h-2.5" />
@@ -696,7 +698,7 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
                     ))}
                   </div>
                 )}
-                {r.description && <p className="whitespace-pre-line text-[17px] leading-relaxed">{r.description}</p>}
+                {r.description && <p className="whitespace-pre-line fs-17 leading-relaxed">{r.description}</p>}
                 <p className="text-sm text-primary">
                   Location: {wardLine(r)}
                   {r.gps_accuracy_m != null && <span className="num"> · GPS ± {Math.round(r.gps_accuracy_m)} m</span>}
@@ -708,7 +710,7 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
                   </m.div>
                 )}
                 {res?.components?.length > 0 && <WhyScore rows={res.components} open={focus === "why"} refEl={whyRef} />}
-                {!res && !r.can_vote && <p className="tint rounded-xl px-4 py-3 text-[15px] font-medium">Results open after you vote, so everyone judges for themselves.</p>}
+                {!res && !r.can_vote && <p className="tint rounded-xl px-4 py-3 fs-15 font-medium">Results open after you vote, so everyone judges for themselves.</p>}
                 {r.can_vote && <VoteFlow report={r} initialMode={initialMode} onDone={update} />}
                 <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-2">
                   <Button kind={r.saved ? "primary" : "line"} size="sm" icon={r.saved ? "pinFilled" : "pin"} onClick={togglePin} aria-pressed={r.saved}>
@@ -736,7 +738,7 @@ export function ReportDialog({ id, initialMode, focus, onClose, onChanged, seed,
             {res ? (
               <Verifications comments={comments} refEl={stripRef} />
             ) : (
-              <section ref={stripRef} className="tint flex items-center gap-2 border-t border-line/70 px-5 py-4 text-[15px] md:px-7">
+              <section ref={stripRef} className="tint flex items-center gap-2 border-t border-line/70 px-5 py-4 fs-15 md:px-7">
                 <Icon name="lock" className="size-4" /> Image verifications appear after you vote.
               </section>
             )}

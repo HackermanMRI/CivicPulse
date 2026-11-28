@@ -19,7 +19,7 @@ export function DayBars({ data, height = 150 }) {
           />
         ))}
       </div>
-      <figcaption className="mt-2 flex justify-between gap-3 text-[13px] text-primary">
+      <figcaption className="mt-2 flex justify-between gap-3 fs-13 text-primary">
         <span>{fmtShort(data[0].date)}</span>
         <span className="text-center">Amber bar: a day with an emerging-issue alert</span>
         <span>{fmtShort(data[data.length - 1].date)}</span>
@@ -33,7 +33,7 @@ export function HBars({ rows }) {
   return (
     <ul className="space-y-2.5">
       {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-3 text-[15px]">
+        <li key={r.label} className="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-3 fs-15">
           <span className="truncate">{r.label}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-soft/70">
             <span className="cp-bar block h-full rounded-full bg-primary" style={{ width: `${(100 * r.value) / max}%` }} />
@@ -64,7 +64,7 @@ export function Sparkline({ points, className = "h-10 w-28" }) {
 export function PriceChart({ points, reference, alertDate, alertLabel }) {
   const vals = points.flatMap((p) => [p.verified_price, p.raw_median]).filter((v) => v != null);
   if (reference) vals.push(reference.min_bdt, reference.max_bdt);
-  if (!vals.length) return <p className="py-10 text-center text-[15px] text-ink/75">No prices in this period yet.</p>;
+  if (!vals.length) return <p className="py-10 text-center fs-15 text-ink/75">No prices in this period yet.</p>;
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);
   const step = niceStep((hi - lo) / 3 || 10);
@@ -94,7 +94,7 @@ export function PriceChart({ points, reference, alertDate, alertLabel }) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - 16} y1={y(t)} y2={y(t)} className="stroke-line/60" />
-            <text x={4} y={y(t) + 4} className="num fill-ink/70 text-[12px]">
+            <text x={4} y={y(t) + 4} className="num fill-ink/70 fs-12">
               ৳{Math.round(t)}
             </text>
           </g>
@@ -116,13 +116,13 @@ export function PriceChart({ points, reference, alertDate, alertLabel }) {
         {alertY != null && (
           <g>
             <rect x={Math.min(x(alertIdx) - 50, W - 120)} y={Math.max(4, y(alertY) - 38)} width="104" height="24" rx="6" className="fill-err-soft" />
-            <text x={Math.min(x(alertIdx) - 50, W - 120) + 52} y={Math.max(4, y(alertY) - 38) + 16} textAnchor="middle" className="fill-err text-[12px] font-bold">
+            <text x={Math.min(x(alertIdx) - 50, W - 120) + 52} y={Math.max(4, y(alertY) - 38) + 16} textAnchor="middle" className="fill-err fs-12 font-bold">
               {alertLabel}
             </text>
           </g>
         )}
         {labels.map((i) => (
-          <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="fill-ink/70 text-[12px]">
+          <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="fill-ink/70 fs-12">
             {fmtShort(points[i]?.date)}
           </text>
         ))}

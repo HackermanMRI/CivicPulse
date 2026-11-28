@@ -70,14 +70,14 @@ function AlertItem({ n, onOpen }) {
   const look = alertLook(n);
   return (
     <m.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={enter()}>
-      <button onClick={() => onOpen(n)} className={cx("press flex w-full items-start gap-3.5 rounded-2xl border bg-surface p-4 text-left shadow-1 hover:bg-soft/20", n.read ? "border-hair" : "border-line")}>
-        <span className={cx("grid size-12 shrink-0 place-items-center rounded-xl", n.read ? "border border-line/70 bg-surface text-ink" : look.tile)}>
-          <Icon name={look.icon} className="size-6" />
+      <button onClick={() => onOpen(n)} className={cx("press flex w-full items-start gap-3 rounded-2xl border bg-surface p-3 text-left shadow-1 hover:bg-soft/20 md:gap-3.5 md:p-4", n.read ? "border-hair" : "border-line")}>
+        <span className={cx("grid size-10 shrink-0 place-items-center rounded-xl md:size-12", n.read ? "border border-line/70 bg-surface text-ink" : look.tile)}>
+          <Icon name={look.icon} className="size-5 md:size-6" />
         </span>
         <span className="min-w-0 flex-1">
-          {look.label && <span className="block text-[13px] font-bold text-warn-ink">{look.label}</span>}
-          <span className="block text-[16px] leading-relaxed">{look.text}</span>
-          <span className="mt-1 block text-[13px] text-primary">{n.read ? fmtRelDay(n.created_at) : ago(n.created_at)}</span>
+          {look.label && <span className="block fs-13 font-bold text-warn-ink">{look.label}</span>}
+          <span className="block fs-16 leading-relaxed">{look.text}</span>
+          <span className="mt-1 block fs-13 text-primary">{n.read ? fmtRelDay(n.created_at) : ago(n.created_at)}</span>
         </span>
         {!n.read && <span className="mt-2 size-3 shrink-0 rounded-full bg-st-high shadow-[0_0_0_4px_rgb(42_111_214/0.18)]" aria-label="Unread" />}
       </button>
@@ -113,7 +113,7 @@ export function Alerts() {
   return (
     <Shell module={module} title={module === "pp" ? "Price Patrol" : "Green Guard"}>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="display text-[28px]">Alerts</h1>
+        <h1 className="display fsd-28">Alerts</h1>
         <Button kind="text" className="font-bold" onClick={readAll}>
           Mark all as read
         </Button>
@@ -151,7 +151,7 @@ export function Alerts() {
         )}
         {fresh.length > 0 && (
           <section className="mt-5">
-            <h2 className="mb-2.5 text-[15px] font-bold text-primary">New</h2>
+            <h2 className="mb-2.5 fs-15 font-bold text-primary">New</h2>
             <ul className="space-y-3">
               {fresh.map((n) => (
                 <AlertItem key={n.id} n={n} onOpen={read} />
@@ -161,7 +161,7 @@ export function Alerts() {
         )}
         {earlier.length > 0 && (
           <section className="mt-6">
-            <h2 className="mb-2.5 text-[15px] font-bold text-primary">Earlier</h2>
+            <h2 className="mb-2.5 fs-15 font-bold text-primary">Earlier</h2>
             <ul className="space-y-3">
               {earlier.map((n) => (
                 <AlertItem key={n.id} n={n} onOpen={read} />
@@ -184,7 +184,7 @@ function RowLink({ title, sub, onClick, danger }) {
     <li>
       <button onClick={onClick} className="flex min-h-[64px] w-full items-center gap-3 border-b border-line/70 py-3 text-left">
         <span className="min-w-0 flex-1">
-          <span className={cx("block text-[17px] font-bold", danger && "text-err")}>{title}</span>
+          <span className={cx("block fs-17 font-bold", danger && "text-err")}>{title}</span>
           {sub && <span className="block text-sm text-ink/75">{sub}</span>}
         </span>
         <Icon name="chevronRight" className={cx("size-5 shrink-0", danger ? "text-err" : "text-ink")} strokeWidth={2.4} />
@@ -208,7 +208,7 @@ function ReportRow({ r, onOpen }) {
     <li>
       <button onClick={() => onOpen(r.id)} className="flex min-h-[68px] w-full items-center gap-3 border-b border-line/70 py-3 text-left">
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 text-[17px] font-bold">
+          <span className="flex items-center gap-2 fs-17 font-bold">
             <span className="truncate">{price ? `${price.commodity.name_en} · ${price.market.name_en}` : r.category?.name_en}</span>
             {r.is_seed && <DemoBadge />}
           </span>
@@ -226,10 +226,10 @@ function ReportRow({ r, onOpen }) {
 function HowReputation({ open, onClose }) {
   return (
     <Dialog open={open} onClose={onClose} title="How reputation works">
-      <div className="space-y-3 text-[16px] leading-relaxed">
+      <div className="space-y-3 fs-16 leading-relaxed">
         <p>Everyone starts at 50. Your reputation goes up when your reports end up credible and when your on-the-spot votes match the final result. It goes down when they don't.</p>
         <p>Older results count less: their weight halves every 90 days, so an inactive account slowly returns toward 50.</p>
-        <p>Uncertainty shows how sure the number is. It is high for new accounts and falls as you build a record. Votes from brand-new accounts count zero until there is a record (C9).</p>
+        <p>Uncertainty shows how sure the number is. It is high for new accounts and falls as you build a record. Votes from brand-new accounts count zero until there is a record.</p>
         <p>Admins can't change anyone's reputation by hand.</p>
       </div>
     </Dialog>
@@ -240,7 +240,7 @@ function Permissions({ open, onClose, consents }) {
   const names = { location: "Location", camera: "Camera", research_use: "Research use" };
   return (
     <Dialog open={open} onClose={onClose} title="Permissions">
-      <p className="text-[15px] text-ink/85">Each consent is saved with its version and time. All three are needed to take part in the pilot (C2).</p>
+      <p className="fs-15 text-ink/85">Each consent is saved with its version and time. All three are needed to use CityPulse.</p>
       <ul className="mt-3 divide-y divide-line/70">
         {Object.entries(consents || {}).map(([k, v]) => (
           <li key={k} className="flex items-center justify-between gap-3 py-3">
@@ -342,7 +342,7 @@ export function Profile() {
             onPhoto={() => setDialog("photo")}
             onHowReputation={() => setDialog("rep")}
             extra={
-              <button onClick={() => navigate(`${base}/people/${me.id}`)} className="mt-4 inline-flex min-h-11 items-center gap-2 text-[15px] font-bold text-primary underline-offset-4 hover:underline">
+              <button onClick={() => navigate(`${base}/people/${me.id}`)} className="mt-4 inline-flex min-h-11 items-center gap-2 fs-15 font-bold text-primary underline-offset-4 hover:underline">
                 <Icon name="eye" className="size-5" />
                 See how neighbours see your profile
               </button>
@@ -409,7 +409,7 @@ export function Profile() {
                     <p className="mt-2 text-sm text-muted">Your feed and alerts come from these wards. They also show on your profile.</p>
                     <ul>
                       {me.addresses.map((a) => (
-                        <li key={a.id} className="border-b border-line/70 py-3.5 text-[17px]">
+                        <li key={a.id} className="border-b border-line/70 py-3.5 fs-17">
                           <b>{kindLabel(a.kind)}</b>: {a.ward_name_en}
                         </li>
                       ))}
@@ -443,7 +443,7 @@ export function Profile() {
       <HowReputation open={dialog === "rep"} onClose={() => setDialog(null)} />
       <Permissions open={dialog === "perm"} onClose={() => setDialog(null)} consents={me?.consents} />
       <Dialog open={dialog === "lang"} onClose={() => setDialog(null)} title="Language">
-        <p className="text-[16px] leading-relaxed">The app is in English for the pilot. Categories and wards also show their Bangla names. A full Bangla interface is planned (C3).</p>
+        <p className="fs-16 leading-relaxed">The app is in English for now. Categories and wards also show their Bangla names. A full Bangla interface is planned.</p>
       </Dialog>
       {me && <EditProfile open={dialog === "edit"} onClose={() => setDialog(null)} me={me} categories={cats.data} onSaved={refresh} />}
       <PhotoEditor open={dialog === "photo"} onClose={() => setDialog(null)} hasPhoto={Boolean(me?.avatar_url)} onSaved={refresh} />
@@ -487,7 +487,7 @@ function BackTitle({ title }) {
       <button onClick={() => navigate(`/${moduleFromPath(location.pathname)}/profile`)} className="-ml-2 grid size-11 place-items-center rounded-full hover:bg-soft/50" aria-label="Back to profile">
         <Icon name="chevronLeft" className="size-6" strokeWidth={2.4} />
       </button>
-      <h1 className="display text-[28px]">{title}</h1>
+      <h1 className="display fsd-28">{title}</h1>
     </div>
   );
 }
@@ -509,7 +509,7 @@ export function EditAreas() {
   return (
     <Shell module={module} title="My areas">
       <BackTitle title="Your areas" />
-      <p className="text-[17px] leading-relaxed">Pick wards where you live, work or often go. Your feed and alerts come from these wards.</p>
+      <p className="fs-17 leading-relaxed">Pick wards where you live, work or often go. Your feed and alerts come from these wards.</p>
       <div className="mt-5">
         {!addresses || !wards.data ? (
           <Skeleton className="h-40 w-full" />

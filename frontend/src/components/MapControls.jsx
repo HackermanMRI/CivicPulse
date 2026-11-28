@@ -49,7 +49,7 @@ export function MapControls({ mode, api: ctl }) {
         </Tip>
       ))}
       {mode === "3d" && (
-        <button className={cx(btn, "h-11 w-11 text-[13px] font-bold")} onClick={() => ctl.current?.reset()}>
+        <button className={cx(btn, "h-11 w-11 fs-13 font-bold")} onClick={() => ctl.current?.reset()}>
           Reset
         </button>
       )}
