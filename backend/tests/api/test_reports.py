@@ -323,3 +323,16 @@ def test_notifications_split_by_module(citizens, db):
     a.post("/api/notifications/read-all", params={"tab": "alerts", "module": "price_patrol"})
     assert a.get("/api/notifications/unread-count", params={"module": "price_patrol"}).json()["alerts"] == 0
     assert a.get("/api/notifications/unread-count", params={"module": "green_guard"}).json()["alerts"] >= 1   # untouched
+
+
+def test_ward_shapes_for_the_map(client, ward, db):
+    from app.models import Ward
+    db.add(Ward(name_en="Circle ward", name_bn="বৃত্ত", ref_point="SRID=4326;POINT(90.51 23.63)", fallback_radius_m=300))
+    db.commit()
+    feats = {f["properties"]["name_en"]: f for f in client.get("/api/wards/shapes").json()["features"]}
+    poly, circle = feats["Test ward"], feats["Circle ward"]
+    assert poly["geometry"]["type"] == "MultiPolygon" and poly["properties"]["approximate"] is False
+    assert circle["geometry"]["type"] == "Polygon" and circle["properties"]["approximate"] is True
+    assert len(circle["geometry"]["coordinates"][0]) == 65          # 16 segments per quarter, closed ring
+    lon, lat = poly["properties"]["label_lon"], poly["properties"]["label_lat"]
+    assert 90.494 < lon < 90.504 and 23.619 < lat < 23.629          # the label sits inside the ward

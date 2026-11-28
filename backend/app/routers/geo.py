@@ -1,7 +1,7 @@
 """Reference lists: wards, markets, categories and commodities (spec §2 geo module)."""
 from fastapi import APIRouter, Depends, Query
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func
+from sqlalchemy import cast, func, text
 from sqlalchemy.orm import Session
 
 from app.core.deps import current_user, get_db
@@ -16,6 +16,29 @@ def wards(db: Session = Depends(get_db)):
                     func.ST_X(func.ST_GeomFromWKB(func.ST_AsBinary(Ward.ref_point)))).order_by(Ward.name_en).all()
     return [{"id": w.id, "name_en": w.name_en, "name_bn": w.name_bn, "city_corp": w.city_corp, "district": w.district,
              "has_polygon": w.geom is not None, "lat": lat, "lon": lon, "is_demo": w.is_demo} for w, lat, lon in rows]
+
+
+WARD_SHAPES_SQL = text("""
+SELECT id, name_en, name_bn, approx, ST_AsGeoJSON(g, 5), ST_X(ST_PointOnSurface(g)), ST_Y(ST_PointOnSurface(g))
+FROM (SELECT id, name_en, name_bn, geom IS NULL AS approx,
+             coalesce(geom, ST_Buffer(ref_point, fallback_radius_m, 'quad_segs=16')::geometry) AS g
+      FROM wards) w
+ORDER BY name_en
+""")
+
+
+@router.get("/wards/shapes")
+def ward_shapes(db: Session = Depends(get_db)):
+    """Ward outlines for the dashboard map (GeoJSON, ~1 m precision). A ward without a mapped boundary is drawn as
+    its fallback circle (the same circle used to assign reports to it) and marked approximate. Boundaries only:
+    the map counts reports per ward itself, from the reports it already shows."""
+    import json
+
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": json.loads(gj),
+         "properties": {"ward_id": wid, "name_en": en, "name_bn": bn, "approximate": bool(approx),
+                        "label_lon": float(lon), "label_lat": float(lat)}}
+        for wid, en, bn, approx, gj, lon, lat in db.execute(WARD_SHAPES_SQL).all()]}
 
 
 @router.get("/wards/locate")

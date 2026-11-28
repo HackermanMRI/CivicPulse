@@ -14,6 +14,20 @@ export const HEAT_STOPS = [
   [0.78, "rgba(226,75,74,0.86)"],
   [1, "rgba(163,45,45,0.95)"],
 ];
+// The same colours without transparency, for filled shapes (wards, hexagons) and the legend's colour bar. Shapes
+// fade with their layer's opacity instead, so a ramp position looks the same at every zoom stage.
+export const RAMP_STOPS = HEAT_STOPS.slice(1).map(([at, c]) => [at, c.replace(/[\d.]+\)$/, "1)")]);
+// The colour at ramp position t (0..1), for HTML labels that must match the map.
+export function rampAt(t) {
+  const stops = RAMP_STOPS.map(([at, c]) => [at, c.match(/[\d.]+/g).slice(0, 3).map(Number)]);
+  if (t <= stops[0][0]) return `rgb(${stops[0][1].join(",")})`;
+  for (let i = 1; i < stops.length; i++) {
+    const [a, ca] = stops[i - 1];
+    const [b, cb] = stops[i];
+    if (t <= b) return `rgb(${ca.map((v, k) => Math.round(v + ((cb[k] - v) * (t - a)) / (b - a))).join(",")})`;
+  }
+  return `rgb(${stops[stops.length - 1][1].join(",")})`;
+}
 export const COLUMN_STEPS = [
   [1, "#bee1e1"],
   [3, "#86c8c8"],

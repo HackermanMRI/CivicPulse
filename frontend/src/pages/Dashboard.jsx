@@ -3,7 +3,7 @@
 import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from "react";
 import { DayBars, HBars } from "../components/charts.jsx";
 import { Icon } from "../components/icons.jsx";
-import { COLUMN_STEPS, HEAT_STOPS, MapControls } from "../components/MapControls.jsx";
+import { COLUMN_STEPS, MapControls, RAMP_STOPS } from "../components/MapControls.jsx";
 import { ReportDialog } from "../components/Report.jsx";
 import { Shell } from "../components/Shell.jsx";
 import { Checkbox, ErrorState, Segmented, Select, Skeleton, cx } from "../components/ui.jsx";
@@ -143,6 +143,8 @@ export default function Dashboard() {
   const [open, setOpen] = useState(null);
   const [no3d, setNo3d] = useState(false);
   const [liveTag, setLiveTag] = useState(null);
+  const [stage, setStage] = useState("wards"); // what the 2D map shows at its current zoom (MapView stageAt)
+  const [mapNote, setMapNote] = useState(false);
   const ctl = useRef(null);
   const timer = useRef(null);
 
@@ -155,7 +157,11 @@ export default function Dashboard() {
   const wards = useData(() => api("/api/wards"), [], "wards");
   const key = JSON.stringify(f);
   const summary = useData(() => api("/api/insights/summary", { query: { ...common, ...results } }), [key, live?.id], `dash-summary:${key}`);
-  const points = useData(() => api("/api/insights/map", { query: { ...common, ...results } }), [key, live?.id], `dash-map:${key}`);
+  // The map shows every report in the period, whatever its votes: no status or resolved filter, so it never
+  // depends on results (X1) and Status changes only the numbers and lists. Its cache key leaves those two out.
+  const mapKey = JSON.stringify([f.period, f.category, f.ward]);
+  const points = useData(() => api("/api/insights/map", { query: { ...common, status: "all", show_resolved: true } }), [mapKey, live?.id], `dash-map:${mapKey}`);
+  const wardShapes = useData(() => api("/api/wards/shapes"), [], "ward-shapes");
   const grid = useData(() => (mode === "3d" ? api("/api/insights/grid", { query: { ...common, show_resolved: f.showResolved } }) : Promise.resolve(null)), [key, mode], `dash-grid:${mode}:${key}`);
   const hotspots = useData(() => api("/api/insights/hotspots"), [], "hotspots");
   const alerts = useData(() => api("/api/insights/alerts", { query: { days: 14 } }), [], "insight-alerts:14");
@@ -167,6 +173,18 @@ export default function Dashboard() {
     const t = setTimeout(() => setLiveTag(null), 6000);
     return () => clearTimeout(t);
   }, [live]);
+
+  // Changing Status or Show resolved doesn't change the map, so say so once, on the map, when it happens.
+  const firstFilters = useRef(true);
+  useEffect(() => {
+    if (firstFilters.current) {
+      firstFilters.current = false;
+      return undefined;
+    }
+    setMapNote(true);
+    const t = setTimeout(() => setMapNote(false), 5000);
+    return () => clearTimeout(t);
+  }, [f.status, f.showResolved]);
 
   const range = useMemo(() => {
     const end = Date.now();
@@ -375,6 +393,7 @@ export default function Dashboard() {
                 key={mapTheme}
                 ref={ctl}
                 points={points.data}
+                wards={wardShapes.data}
                 grid={grid.data}
                 hotspots={hotspots.data?.filter((h) => !f.category || h.category.code === f.category)}
                 mode={mode}
@@ -384,6 +403,7 @@ export default function Dashboard() {
                 focus={focus}
                 gridLabel={`${ward ? ward.name_en + ", " : ""}one 250 m square`}
                 onOpenReport={setOpen}
+                onStage={setStage}
                 onFallback={() => {
                   setNo3d(true);
                   setMode("2d");
@@ -400,6 +420,11 @@ export default function Dashboard() {
               setWeight={setWeight}
               onNearMe={nearMe}
             />
+            {mapNote && mode === "2d" && !liveTag && (
+              <p role="status" className="cp-pill-in absolute left-1/2 top-14 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-inverse px-3 py-1.5 text-center fs-13 font-semibold text-on-inverse shadow-2 md:top-4">
+                The map shows every report. Status and Show resolved change the numbers and lists.
+              </p>
+            )}
             {liveTag && (
               <span className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-inverse px-3 py-1.5 fs-13 font-bold text-on-inverse shadow-2">
                 <span className="relative size-2.5">
@@ -409,28 +434,38 @@ export default function Dashboard() {
                 {liveTag}
               </span>
             )}
-            <MapLegend mode={mode} />
+            <MapLegend mode={mode} stage={stage} layers={layers} weight={weight} approxWards={(wardShapes.data?.features || []).some((w) => w.properties.approximate)} />
           </div>
+          {/* Time-lapse: a minor tool, so one slim row. Play adds the reports week by week; the slider picks a week. */}
           {mode === "2d" && (
-            <div className="flex flex-wrap items-center gap-4 border-t border-line/70 px-4 py-3">
-              <button onClick={togglePlay} aria-pressed={playing} aria-label={playing ? "Stop the time-lapse" : "Play the time-lapse"} className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary hover:brightness-95">
-                <Icon name={playing ? "pause" : "play"} className="size-5" />
+            <div className="flex items-center gap-2.5 border-t border-line/70 px-3 py-1.5 md:gap-3 md:px-4">
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-pressed={playing}
+                aria-label={playing ? "Stop the time-lapse" : "Play the time-lapse, week by week"}
+                className="press hit relative grid size-8 shrink-0 place-items-center rounded-full bg-primary text-on-primary hover:brightness-95"
+              >
+                <Icon name={playing ? "pause" : "play"} className="size-3.5" />
               </button>
-              <label className="min-w-48 flex-1">
-                <span className="block fs-15 font-bold">Time-lapse, week by week</span>
-                <input
-                  type="range"
-                  min={range.start}
-                  max={range.end}
-                  step={7 * DAY}
-                  value={until ?? range.end}
-                  onChange={(e) => setUntil(Number(e.target.value) >= range.end - DAY ? null : Number(e.target.value))}
-                  className="mt-1.5 w-full max-w-xl accent-[var(--primary)]"
-                  aria-valuetext={`Up to ${fmtDate(weekOf.toISOString())}`}
-                />
+              <label htmlFor="timelapse" className="hidden shrink-0 fs-13 font-bold md:block">
+                Time-lapse
               </label>
-              <p className="num text-sm text-primary">
-                Week of {fmtDate(new Date(weekOf.getTime() - 6 * DAY).toISOString())}. Data updated {fmtTime(new Date().toISOString())}
+              <input
+                id="timelapse"
+                type="range"
+                min={range.start}
+                max={range.end}
+                step={7 * DAY}
+                value={until ?? range.end}
+                onChange={(e) => setUntil(Number(e.target.value) >= range.end - DAY ? null : Number(e.target.value))}
+                className="min-w-0 flex-1 accent-[var(--primary)] md:max-w-md"
+                aria-label="Time-lapse, week by week"
+                aria-valuetext={until ? `Up to ${fmtDate(weekOf.toISOString())}` : "Up to today"}
+              />
+              <p className="num shrink-0 fs-12 text-primary md:fs-13" aria-live="polite">
+                {until ? `Up to ${fmtShort(weekOf.toISOString())}` : "Up to today"}
+                <span className="hidden md:inline"> · updated {fmtTime(new Date().toISOString())}</span>
               </p>
             </div>
           )}
@@ -523,34 +558,85 @@ export default function Dashboard() {
   );
 }
 
-// The legend starts as a small chip so the map stays clear; a tap opens the full key, another tap (or Escape)
-// closes it. The ramp is the heat map's own colours (HEAT_STOPS), so the key can't drift from the map.
-const HEAT_RAMP = `linear-gradient(90deg, ${HEAT_STOPS.slice(1).map(([at, c]) => `${c.replace(/[\d.]+\)$/, "1)")} ${Math.round(at * 100)}%`).join(", ")})`;
-function MapLegend({ mode }) {
+// The legend starts as a small chip so the map stays clear; a tap opens the key, another tap (or Escape) closes it.
+// The colour bar is the map's own ramp (RAMP_STOPS), so the key can't drift from the map. It names the zoom stage
+// on screen (MapView stageAt) and lists only the symbols that are switched on.
+const RAMP = `linear-gradient(90deg, ${RAMP_STOPS.map(([at, c]) => `${c} ${Math.round(((at - 0.12) / 0.88) * 100)}%`).join(", ")})`;
+// What the map draws as you zoom in, in the order you meet it.
+const STAGES = [
+  ["wards", "Wards", "Each ward, by number of reports"],
+  ["areas", "Areas", "Hexagons, each about 170 m across"],
+  ["spots", "Spots", "Each report, as a 50 m glow"],
+];
+function StageIcon({ id }) {
+  if (id === "wards") return <span className="block size-4 shrink-0 rounded-[3px] border-[1.5px] border-primary" style={{ background: RAMP_STOPS[1][1] }} />;
+  if (id === "areas")
+    return (
+      <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden>
+        <polygon points="4,1.5 12,1.5 16,8 12,14.5 4,14.5 0,8" fill={RAMP_STOPS[3][1]} />
+      </svg>
+    );
+  return <span className="block size-4 shrink-0 rounded-full" style={{ background: `radial-gradient(circle, ${RAMP_STOPS[4][1]} 0 30%, ${RAMP_STOPS[2][1]} 55%, transparent 72%)` }} />;
+}
+function MapLegend({ mode, stage, layers, weight, approxWards }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
+  const flat = mode === "2d";
+  const current = STAGES.find(([id]) => id === stage) || STAGES[0];
   return (
-    <div className="absolute bottom-4 left-4 z-10 max-w-[300px] text-sm" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+    <div className="absolute bottom-4 left-4 z-10 max-w-[min(310px,calc(100%-5.5rem))] fs-13 leading-snug" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       {open && (
-        <div id={panel} className="cp-legend-in mb-2 rounded-xl border border-line/80 bg-surface/95 p-3.5 shadow-1">
-          {mode === "2d" ? (
+        <div id={panel} className="cp-legend-in mb-2 rounded-xl border border-line/80 bg-surface/95 p-3 shadow-1">
+          {flat ? (
             <>
-              <p className="flex items-center gap-2">
-                <span className="h-2.5 w-24 shrink-0 rounded-full" style={{ background: HEAT_RAMP }} />
-                Few → many credible reports
+              {layers.heat ? (
+                <>
+                  <p className="font-bold">Where people report problems</p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <span className="h-2.5 w-20 shrink-0 rounded-full" style={{ background: RAMP }} />
+                    <span>{weight ? "Fewer → more, weighted by how serious" : "Fewer → more reports"}</span>
+                  </div>
+                  <ol className="mt-2.5 space-y-1" aria-label="What the map shows as you zoom in">
+                    {STAGES.map(([id, name, text]) => (
+                      <li key={id} className={cx("flex items-center gap-2 rounded-lg px-1.5 py-1", id === stage ? "bg-soft/60" : "text-ink/60")} aria-current={id === stage ? "step" : undefined}>
+                        <StageIcon id={id} />
+                        <span className="min-w-0">
+                          <b className={cx(id === stage && "text-ink")}>{name}</b> {text}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <p className="font-bold">Heatmap is off. Turn it on under Layers to see where reports gather.</p>
+              )}
+              {(layers.heat && !layers.clusters) || layers.hotspots || layers.clusters || approxWards ? (
+                <ul className="mt-2 space-y-1.5 border-t border-hair pt-2">
+                  {layers.heat && !layers.clusters && (
+                    <li className="flex items-center gap-2">
+                      <span className="cp-heat-badge pointer-events-none !h-6 !min-w-6 shrink-0 !border-2 !px-1 !text-xs">9</span> Busiest places. Tap to zoom in.
+                    </li>
+                  )}
+                  {layers.hotspots && (
+                    <li className="flex items-center gap-2">
+                      <span className="h-3.5 w-5 shrink-0 rounded-sm border-2 border-dashed border-warn" /> Hotspot: credible reports from several people
+                    </li>
+                  )}
+                  {layers.clusters && (
+                    <li className="flex items-center gap-2">
+                      <span className="size-3.5 shrink-0 rounded-full bg-[#1c3d3d]" /> Cluster: reports grouped, with their number
+                    </li>
+                  )}
+                  {approxWards && (
+                    <li className="flex items-center gap-2">
+                      <span className="h-3.5 w-5 shrink-0 rounded-sm border-[1.5px] border-dashed border-primary" /> Ward edge not mapped yet, drawn as a circle
+                    </li>
+                  )}
+                </ul>
+              ) : null}
+              <p className="mt-2 border-t border-hair pt-2 text-primary">
+                Every report counts, whatever its votes. The Status filter changes the numbers and lists, not the map. A report is a claim: open it to check the evidence.
               </p>
-              <ul className="mt-2 space-y-1.5">
-                <li className="flex items-center gap-2">
-                  <span className="cp-heat-badge pointer-events-none !h-6 !min-w-6 !border-2 !px-1 !text-xs">9</span> Busiest spots (tap to zoom in)
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="h-3.5 w-5 rounded-sm border-2 border-dashed border-warn" /> Hotspot area (last 30 days)
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="size-3.5 rounded-full bg-[#1c3d3d]" /> Cluster (number of reports)
-                </li>
-              </ul>
-              <p className="mt-2 text-primary">Red means busiest in this view, not proof of a problem. Open a report to see its evidence.</p>
             </>
           ) : (
             <>
@@ -571,10 +657,10 @@ function MapLegend({ mode }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={open ? panel : undefined}
-        className="press flex min-h-11 items-center gap-2 rounded-full border border-line/80 bg-surface/95 px-3.5 font-bold shadow-1 hover:bg-surface"
+        className="press flex min-h-11 items-center gap-2 rounded-full border border-line/80 bg-surface/95 px-3.5 fs-14 font-bold shadow-1 hover:bg-surface"
       >
-        {mode === "2d" ? (
-          <span className="h-2.5 w-10 rounded-full" style={{ background: HEAT_RAMP }} aria-hidden />
+        {flat ? (
+          <span className="h-2.5 w-9 rounded-full" style={{ background: RAMP }} aria-hidden />
         ) : (
           <span className="flex gap-0.5" aria-hidden>
             {COLUMN_STEPS.slice(0, 3).map(([, c]) => (
@@ -582,7 +668,13 @@ function MapLegend({ mode }) {
             ))}
           </span>
         )}
-        {mode === "2d" ? "Legend" : "How to read this"}
+        {flat ? (
+          <span>
+            Legend{layers.heat && <span className="font-semibold text-primary"> · {current[1]}</span>}
+          </span>
+        ) : (
+          "How to read this"
+        )}
         <Icon name="chevronDown" className={cx("size-4 transition-transform duration-200", open && "rotate-180")} />
       </button>
     </div>
