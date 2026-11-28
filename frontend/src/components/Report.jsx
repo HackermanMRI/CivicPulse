@@ -7,7 +7,7 @@
 import { m } from "motion/react";
 import { memo, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.js";
-import { COMPONENT, DECISION, DECISION_PAST, MODE, MODE_SHORT, ago, fmtLongStamp, fmtTime, initials } from "../lib/format.js";
+import { COMPONENT, DECISION, DECISION_PAST, MODE, MODE_SHORT, STATUS, ago, fmtLongStamp, fmtTime, initials } from "../lib/format.js";
 import { distanceM, fmtDistance, getPosition, useMyPosition } from "../lib/geo.js";
 import { REVEAL, enter, pop, spring, stagger } from "../lib/motion.js";
 import { navigate } from "../lib/router.jsx";
@@ -136,22 +136,55 @@ export function ScoreRing({ value, status, size = 64, delay = REVEAL.ring, color
   );
 }
 
+// Result score card (D6, user's pick 29 Nov 2026): a band in the status colour on top, then two equal halves for
+// the project's two headline numbers. Credibility uses the module colour; uncertainty always uses amber on its own
+// tinted half, so it reads as its own measure. The words under the numbers ("High", "Medium"…) come from the
+// server, which derives them from the same thresholds as the status; no threshold value is ever shown.
+const STATUS_TINT = {
+  strongly_supported: "border-st-high/25 bg-st-high/[0.07]",
+  supported: "border-st-cred/25 bg-st-cred/[0.07]",
+  uncertain: "border-st-verify/30 bg-st-verify/[0.09]",
+  not_supported: "border-st-low/25 bg-st-low/[0.07]",
+  pending: "border-st-cred/20 bg-st-cred/[0.05]",
+};
+
+function ScoreHalf({ value, label, level, tone }) {
+  const amber = tone === "uncertainty";
+  return (
+    <div className={cx("flex min-w-0 items-center gap-2 px-3 py-2", amber && "rounded-br-[15px] bg-warn-soft")}>
+      <span className={cx("num fsd-40 font-extrabold leading-none", amber ? "text-warn-ink" : "text-primary")}>{value ?? "—"}</span>
+      <span className={cx("min-w-0 fs-12.5 font-bold leading-tight", amber ? "text-warn-ink" : "text-primary")}>
+        {label}
+        {level && <span className="block font-semibold text-muted">{level}</span>}
+      </span>
+    </div>
+  );
+}
+
 function Results({ r, onWhy }) {
   const res = r.results;
+  const st = STATUS[res.status] || STATUS.pending;
   return (
     <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={enter()}>
-      <div className="cp-shine mx-3 mt-3 flex items-center gap-3.5 rounded-2xl bg-st-high/8 px-3.5 py-3">
-        <ScoreRing value={res.credibility_display} status={res.status} />
-        <div className="min-w-0">
-          <m.span className="inline-block" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...pop, delay: REVEAL.details }}>
-            <StatusChip status={res.status} size="sm" />
-          </m.span>
-          <p className="num mt-1.5 fs-13.5 leading-snug text-muted">
-            Credibility {res.credibility_display ?? "—"} · Uncertainty {res.uncertainty_display ?? "—"}
-          </p>
-          <button onClick={onWhy} className="hit relative mt-0.5 min-h-8 fs-13.5 font-bold text-primary underline-offset-4 hover:underline">
+      {/* No overflow clipping (corners are rounded on the parts instead), so the "Why" link keeps its 44 px tap area. */}
+      <div className={cx("mx-3 mt-3 rounded-2xl border", STATUS_TINT[res.status] || STATUS_TINT.pending)}>
+        <m.div
+          className={cx("-m-px flex items-center justify-between gap-2 rounded-t-2xl px-3 py-1.5 text-white", st.color)}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2, delay: REVEAL.details }}
+        >
+          <span className="flex min-w-0 items-center gap-1.5 fs-14 font-extrabold">
+            <Icon name={st.icon} className={cx("size-4 shrink-0", res.status === "pending" && "animate-spin")} strokeWidth={2.6} />
+            <span className="truncate">{st.label}</span>
+          </span>
+          <button onClick={onWhy} className="hit relative shrink-0 fs-12.5 font-bold underline underline-offset-2">
             Why this score?
           </button>
+        </m.div>
+        <div className="grid grid-cols-2">
+          <ScoreHalf value={res.credibility_display} label="Credibility" level={res.credibility_level} tone="credibility" />
+          <ScoreHalf value={res.uncertainty_display} label="Uncertainty" level={res.uncertainty_level} tone="uncertainty" />
         </div>
       </div>
       <VoteTiles votes={res.votes} />

@@ -89,3 +89,21 @@ def test_price_dashboard_reference_prefers_market_then_newest(citizens, db):
     db.commit()
     card = a.get("/api/prices/dashboard", params={"market_id": m.id}).json()["cards"][0]
     assert card["reference"]["source"] == "field" and card["reference"]["min_bdt"] == 41.0
+
+
+def test_score_level_words_follow_status_thresholds():
+    """The words under the result card's numbers come from the same thresholds as the status (config file)."""
+    from app.core.params import get_params
+    from app.services.labels import credibility_level, uncertainty_level
+
+    st = get_params().status
+    hi, sup = st.strongly_supported, st.supported
+    assert credibility_level(hi.min_credibility, st) == "High"
+    assert credibility_level(sup.min_credibility, st) == "Fair"
+    assert credibility_level(st.not_supported_max_credibility + 0.01, st) == "Low"
+    assert credibility_level(st.not_supported_max_credibility, st) == "Very low"
+    assert credibility_level(None, st) is None
+    assert uncertainty_level(hi.max_uncertainty, st) == "Low"
+    assert uncertainty_level(sup.max_uncertainty, st) == "Medium"
+    assert uncertainty_level(sup.max_uncertainty + 0.01, st) == "High"
+    assert uncertainty_level(None, st) is None

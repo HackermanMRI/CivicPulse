@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.models import Category, Event, Evidence, PriceDetail, Report, SavedPost, ScoringRun, TrustScore, User, Vote, Ward
 from app.scoring.reputation import to_display
-from app.services.labels import FLAG_LABEL, status_label
+from app.core.params import get_params
+from app.services.labels import FLAG_LABEL, credibility_level, status_label, uncertainty_level
 from app.services.reputation import reputation_of
 
 USER_FLAGS = ("duplicate", "category_mismatch", "requires_more_verification", "price_outlier", "suspicious")
@@ -98,6 +99,8 @@ def scores_view(r: Report) -> dict:
         "status": r.status, "status_label": status_label(r.status),
         "credibility": r.credibility, "uncertainty": r.uncertainty, "conflict": r.conflict,
         "credibility_display": to_display(r.credibility), "uncertainty_display": to_display(r.uncertainty),
+        "credibility_level": credibility_level(r.credibility, get_params().status),
+        "uncertainty_level": uncertainty_level(r.uncertainty, get_params().status),
         "alpha": r.alpha, "beta": r.beta, "components_used": r.components_used, "flags": flags_view(r.flags),
     }
 
