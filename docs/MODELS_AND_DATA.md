@@ -45,7 +45,7 @@ Then restart the worker so it loads them: `docker compose restart worker`. New r
 scores. Before this, those two components are stored as "unavailable" (never faked) and reports are scored on the
 other five.
 
-GPU: see RUN.md §9. Measure real memory with `nvidia-smi` while the worker scores a report.
+GPU: see README.md, "NVIDIA GPU for the worker". Measure real memory with `nvidia-smi` while the worker scores a report.
 
 ## 3. E7: choose the text encoder (D5, P13)
 

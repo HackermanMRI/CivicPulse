@@ -111,7 +111,7 @@ services:
       - "443:443"
       - "80:80"
     volumes:
-      - ./docker/certs:/etc/nginx/certs:ro   # cert.pem + key.pem made with mkcert (docs/SETUP.md)
+      - ./docker/certs:/etc/nginx/certs:ro   # cert.pem + key.pem made with mkcert (README.md, step 4)
       - ./tiles:/srv/tiles:ro                # optional base map pilot.pmtiles (docs/MAPS.md)
     networks: [internal, edge]
 
