@@ -60,7 +60,7 @@ class Consents(Strict):
 
 class AddressIn(Strict):
     kind: Literal["home", "work", "other"]
-    ward_id: int | None = None   # null = outside the pilot area
+    ward_id: int | None = None   # null = outside the service area
 
 
 class RegisterIn(Strict):
@@ -199,7 +199,7 @@ def register(body: RegisterIn, request: Request, response: Response, db: Session
         raise HTTPException(status_code=409, detail="This phone already has a CityPulse account. One account per device.")
     ward_ids = {a.ward_id for a in body.addresses if a.ward_id is not None}
     if ward_ids and db.query(Ward).filter(Ward.id.in_(ward_ids)).count() != len(ward_ids):
-        raise HTTPException(status_code=422, detail="Choose wards from the pilot list.")
+        raise HTTPException(status_code=422, detail="Choose wards from the list.")
 
     user = User(phone=phone, phone_verified=True, display_name=body.display_name.strip(),
                 pass_hash=hash_password(body.password), role="citizen", preferred_module=body.preferred_module)

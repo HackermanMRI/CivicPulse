@@ -1,4 +1,4 @@
-"""Reference lists: pilot wards, markets, categories and commodities (spec §2 geo module)."""
+"""Reference lists: wards, markets, categories and commodities (spec §2 geo module)."""
 from fastapi import APIRouter, Depends, Query
 from geoalchemy2 import Geography
 from sqlalchemy import cast, func
