@@ -2,7 +2,8 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol } from "pmtiles";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { COLUMN_STEPS, HEAT_STOPS } from "./MapControls.jsx";
+import { COLUMN_STEPS, HEAT_STOPS, RAMP_STOPS, rampAt } from "./MapControls.jsx";
+import { HEX_ACROSS_M, bboxOf, hexBins, wardCounts } from "./mapIntensity.js";
 
 const GG = { ink: "#1c3d3d", primary: "#357575", line: "#86c8c8", soft: "#bee1e1", mid: "#4fa3a3", amber: "#b7791f" };
 const EMPTY = { type: "FeatureCollection", features: [] };
@@ -77,12 +78,36 @@ const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)
 
 const heatColor = ["interpolate", ["linear"], ["heatmap-density"], ...HEAT_STOPS.flat()];
 
-// Busy places, counted on the reports already loaded (no extra request), in ~330 m squares.
-//  - `cells`: each square's own count. The busiest square sets how strongly the heat glows, so red always means
-//    "among the busiest places right now" in this view.
-//  - `spots`: each square plus its 8 neighbours (~1 km across, about one glow), busiest first. The top few that
-//    don't overlap on screen get a number badge (drawOverlays), so a badge counts what its glow shows.
+// Semantic zoom (one picture per distance, like a traffic map): zoomed out, each ward is coloured by how many
+// reports it has; closer, ~170 m hexagons show where inside the ward; closest, each report glows over about 50 m.
+// Neighbouring stages cross-fade, so there is never a jump. The map asks for every report with no status or
+// resolved filter, so the server never needs to move a report (X1) and positions are exact at every stage.
+const Z_WARDS_END = 13.5; // ward colours and ward labels below this zoom; hexagons, badges and hotspot labels above
+const Z_SPOTS = 15.7; // exact glows from here
+export function stageAt(z) {
+  return z < Z_WARDS_END ? "wards" : z < Z_SPOTS ? "areas" : "spots";
+}
+const rampColor = ["interpolate", ["linear"], ["get", "t"], ...RAMP_STOPS.flat()];
+
+// Heat spots sized in metres, not pixels, so a report covers about the ground it is about. Web Mercator pixels per
+// metre at zoom z: 2^z / (156543.03 * cos(latitude)); the service area is around 23.7° N (≤ 4% error across
+// Bangladesh). The size doubles with each zoom level, as the ground does; a small pixel floor keeps a lone report
+// visible while it fades in.
+const PX_PER_M_Z0 = 1 / (156543.03 * Math.cos((23.72 * Math.PI) / 180));
+const SPOT_M = 50;
+function metresAt(z, m) {
+  return m * PX_PER_M_Z0 * 2 ** z;
+}
+function spotRadius(min) {
+  return ["interpolate", ["exponential", 2], ["zoom"], 14, Math.max(min, metresAt(14, SPOT_M)), 20, metresAt(20, SPOT_M)];
+}
+
+// Busy places for the number badges, counted on the reports already loaded (no extra request), in ~330 m squares.
+// `spots`: each square plus its 8 neighbours (~1 km across), busiest first, each pinned to its hottest ~60 m spot.
+// The top few that don't overlap on screen get a badge (drawOverlays). The heat colour itself no longer depends on
+// these counts: it has a fixed strength (see the heat layer), so red means "several reports in the same spot".
 const CELL = 0.003;
+const NEAR_DEG = 0.00054; // ~60 m in latitude (longitude degrees are ~9% shorter here, hence the 1.09)
 function busyPlaces(feats) {
   const cells = new Map();
   for (const f of feats) {
@@ -90,24 +115,32 @@ function busyPlaces(feats) {
     const x = Math.floor(lon / CELL);
     const y = Math.floor(lat / CELL);
     const k = `${x}:${y}`;
-    const c = cells.get(k) || { x, y, n: 0, lon: 0, lat: 0 };
+    const c = cells.get(k) || { x, y, n: 0, pts: [] };
     c.n += 1;
-    c.lon += lon;
-    c.lat += lat;
+    c.pts.push([lon, lat]);
     cells.set(k, c);
   }
   const spots = [...cells.values()]
     .map((c) => {
-      let n = 0, lon = 0, lat = 0;
+      const pts = [];
       for (let dx = -1; dx <= 1; dx++)
         for (let dy = -1; dy <= 1; dy++) {
           const o = cells.get(`${c.x + dx}:${c.y + dy}`);
-          if (o) (n += o.n), (lon += o.lon), (lat += o.lat);
+          if (o) pts.push(...o.pts);
         }
-      return { x: c.x, y: c.y, n, lon: lon / n, lat: lat / n };
+      // The badge points at the hottest spot inside the area (the report with the most others within ~60 m),
+      // not at the area's average position, which can be empty ground between spots.
+      let best = pts[0];
+      let bestN = -1;
+      for (const a of pts) {
+        let k = 0;
+        for (const b of pts) if (Math.abs(a[1] - b[1]) < NEAR_DEG && Math.abs(a[0] - b[0]) < NEAR_DEG * 1.09) k++;
+        if (k > bestN) (best = a), (bestN = k);
+      }
+      return { x: c.x, y: c.y, n: pts.length, lon: best[0], lat: best[1] };
     })
     .sort((a, b) => b.n - a.n);
-  return { top: Math.max(1, ...[...cells.values()].map((c) => c.n)), spots: spots.filter((sp) => sp.n >= BADGE_MIN) };
+  return { spots: spots.filter((sp) => sp.n >= BADGE_MIN) };
 }
 const BADGES = 3; // at most this many number badges
 const BADGE_MIN = 3; // a place needs at least this many reports to get one
@@ -125,12 +158,12 @@ function hotspotLabels(list, project) {
   return groups.map((g) => ({ ...g, text: g.n > 1 ? `${g.n} hotspots, top score ${Math.round(g.score)}` : `Hotspot, score ${Math.round(g.score)}` }));
 }
 
-const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, layers, weightSeverity, until, focus, onOpenReport, onFallback, gridLabel }, ref) {
+const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mode, layers, weightSeverity, until, focus, onOpenReport, onFallback, onStage, gridLabel }, ref) {
   const box = useRef(null);
   const map = useRef(null);
   const loaded = useRef(false);
   const fitted = useRef(false);
-  const markers = useRef({ clusters: new Map(), hotspots: [], badges: [] });
+  const markers = useRef({ clusters: new Map(), hotspots: [], badges: [], wards: [] });
   const [failed, setFailed] = useState(null);
   const [tiles, setTiles] = useState(null);
   const [tip, setTip] = useState(null);
@@ -139,7 +172,8 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
   const [ready, setReady] = useState(false);
   const latest = useRef({});
   const overlay = useRef(null); // what drawOverlays shows: busy spots, hotspots, and which of them are on
-  latest.current = { points, mode, layers, onOpenReport, gridLabel };
+  latest.current = { points, mode, layers, onOpenReport, onStage, gridLabel };
+  const stage = useRef(null);
 
   useImperativeHandle(ref, () => ({
     zoomIn: () => map.current?.zoomIn(),
@@ -151,15 +185,21 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
     flyTo: (lat, lon, zoom = 15) => (reduceMotion() ? map.current?.jumpTo({ center: [lon, lat], zoom }) : map.current?.flyTo({ center: [lon, lat], zoom })),
   }));
 
+  function zoomToWard(geometry) {
+    const m = map.current;
+    if (!m) return;
+    m.fitBounds(bboxOf(geometry), { padding: 48, maxZoom: 15, duration: reduceMotion() ? 0 : 600 });
+  }
+
   function fitTo(feats, animate) {
     const m = map.current;
     if (!m || !feats.length) return;
     const b = new maplibregl.LngLatBounds();
     feats.forEach((f) => b.extend(f.geometry.coordinates));
     // On phones the map's own buttons float over its top-left corner and the legend over the bottom, so the
-    // reports are fitted inside a box that keeps clear of them.
+    // reports are fitted inside a box that keeps clear of them. The top leaves room for a ward label above a ward.
     const phone = window.matchMedia?.("(max-width: 767px)").matches;
-    const padding = phone ? { top: 84, bottom: 72, left: 40, right: 72 } : 60;
+    const padding = phone ? { top: 110, bottom: 72, left: 40, right: 72 } : { top: 80, bottom: 60, left: 60, right: 60 };
     m.fitBounds(b, { padding, maxZoom: 14.5, duration: animate && !reduceMotion() ? 500 : 0 });
   }
 
@@ -173,33 +213,68 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
     markers.current.badges = [];
     markers.current.hotspots.forEach((mk) => mk.remove());
     markers.current.hotspots = [];
-    if (o.badges) {
+    markers.current.wards.forEach((mk) => mk.remove());
+    markers.current.wards = [];
+    const st = stageAt(m.getZoom());
+    if (st !== stage.current) {
+      stage.current = st;
+      latest.current.onStage?.(st);
+    }
+    // Ward labels (zoomed out): busiest wards first; a label that would cover another one is left out.
+    if (o.wardLabels && st === "wards") {
+      const placed = [];
+      for (const w of o.wards) {
+        const p = m.project([w.properties.label_lon, w.properties.label_lat]);
+        if (placed.some((q) => Math.abs(q.x - p.x) < 140 && Math.abs(q.y - p.y) < 40)) continue;
+        placed.push(p);
+        const { name_en: name, count } = w.properties;
+        const node = el("button", "cp-ward-label hit");
+        node.type = "button";
+        const pill = el("b", "num", String(count));
+        // The count wears its ward's colour, so the colour reads even when the ward is only a few pixels wide.
+        pill.style.background = rampAt(w.properties.t);
+        pill.style.color = w.properties.t >= 0.6 ? "#fff" : "#1c3d3d";
+        node.append(pill, el("span", null, name));
+        node.setAttribute("aria-label", `${name}: ${count} ${count === 1 ? "report" : "reports"}. Zoom in.`);
+        node.addEventListener("click", (e) => {
+          e.stopPropagation();
+          zoomToWard(w.geometry);
+        });
+        // Above the ward, not on it, so a small ward stays visible under its label.
+        markers.current.wards.push(new maplibregl.Marker({ element: node, anchor: "bottom", offset: [0, -14] }).setLngLat([w.properties.label_lon, w.properties.label_lat]).addTo(m));
+      }
+    }
+    o.badgeAt = [];
+    if (o.badges && st !== "wards") {
       const picked = [];
       for (const sp of o.spots) {
         if (picked.length >= BADGES) break;
         const p = m.project([sp.lon, sp.lat]);
         if (picked.every((q) => Math.hypot(q.p.x - p.x, q.p.y - p.y) > BADGE_GAP)) picked.push({ ...sp, p });
       }
+      o.badgeAt = picked.map((c) => c.p);
       picked.forEach((c, i) => {
         const node = el("button", i === 0 ? "cp-heat-badge cp-heat-badge-top" : "cp-heat-badge", String(c.n));
         node.type = "button";
         node.style.zIndex = "3"; // above hotspot labels
-        node.setAttribute("aria-label", `${c.n} credible reports around here. Zoom in.`);
+        node.setAttribute("aria-label", `${c.n} reports around here. Zoom in.`);
         node.addEventListener("click", (e) => {
           e.stopPropagation();
           const z = Math.max(m.getZoom() + 2, 15);
           if (reduceMotion()) m.jumpTo({ center: [c.lon, c.lat], zoom: z });
           else m.flyTo({ center: [c.lon, c.lat], zoom: z });
         });
-        markers.current.badges.push(new maplibregl.Marker({ element: node }).setLngLat([c.lon, c.lat]).addTo(m));
+        // Up and to the right of the spot, so the (now small, 50 m) spot itself stays visible under it.
+        markers.current.badges.push(new maplibregl.Marker({ element: node, anchor: "bottom-left", offset: [6, -6] }).setLngLat([c.lon, c.lat]).addTo(m));
       });
     }
-    if (o.labels)
+    if (o.labels && st !== "wards")
       for (const g of hotspotLabels(o.hotspots, (ll) => m.project(ll))) {
         const node = el("span", "cp-hotspot-label", g.text);
         node.style.zIndex = "2";
-        // Lifted well above the spot, so a number badge on the same place stays readable.
-        const mk = new maplibregl.Marker({ element: node, anchor: "bottom", offset: [0, -26] }).setLngLat([g.lon, g.lat]).addTo(m);
+        // Above the spot; below it instead when a number badge sits there, so neither covers the other.
+        const clash = o.badgeAt.some((b) => Math.abs(b.x - g.p.x) < 120 && g.p.y - b.y < 80 && b.y - g.p.y < 20);
+        const mk = new maplibregl.Marker({ element: node, anchor: clash ? "top" : "bottom", offset: [0, clash ? 18 : -26] }).setLngLat([g.lon, g.lat]).addTo(m);
         // A label, not a control: MapLibre makes markers focusable buttons named "Map marker" by default.
         node.removeAttribute("tabindex");
         node.setAttribute("role", "note");
@@ -254,18 +329,44 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
           attributionControl: false, fadeDuration: reduceMotion() ? 0 : 300, dragRotate: true,
         });
         m.on("load", () => {
+          // Scale bar, so the size of a heat spot (50 m) can be read off the map.
+          m.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: "metric" }), "bottom-right");
           m.addSource("reports", { type: "geojson", data: EMPTY, cluster: true, clusterRadius: 48, clusterMaxZoom: 15 });
           m.addSource("reports-flat", { type: "geojson", data: EMPTY });
           m.addSource("grid", { type: "geojson", data: EMPTY });
           m.addSource("hotspots", { type: "geojson", data: EMPTY });
+          m.addSource("wards", { type: "geojson", data: EMPTY });
+          m.addSource("hexes", { type: "geojson", data: EMPTY });
+          const dark = document.documentElement.dataset.theme === "dark";
+          // Stage 1, wards: filled by report count, fading out as hexagons fade in. A ward with no reports keeps
+          // only its outline. Outlines stay at every zoom (dashed: no mapped boundary, the ward's fallback circle).
           m.addLayer({
-            id: "heat", type: "heatmap", source: "reports-flat",
+            id: "ward-fill", type: "fill", source: "wards", maxzoom: 14,
             paint: {
-              "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 10, 40, 13, 58, 16, 84],
-              "heatmap-intensity": 1, "heatmap-opacity": 0.88, "heatmap-weight": 1,
+              "fill-color": ["case", ["==", ["get", "count"], 0], "rgba(0,0,0,0)", rampColor],
+              "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.9, 0.62, 13.9, 0],
+            },
+          });
+          const wardLine = { "line-color": dark ? GG.line : GG.primary, "line-opacity": dark ? 0.5 : 0.6, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 15, 1.8] };
+          m.addLayer({ id: "ward-line", type: "line", source: "wards", filter: ["!=", ["get", "approximate"], true], paint: wardLine });
+          m.addLayer({ id: "ward-line-approx", type: "line", source: "wards", filter: ["==", ["get", "approximate"], true], paint: { ...wardLine, "line-dasharray": [2, 1.5] } });
+          // Stage 2, hexagons about 170 m across.
+          const hexFade = (v) => ["interpolate", ["linear"], ["zoom"], 12.9, 0, 13.9, v, 15.3, v, 16, 0];
+          m.addLayer({ id: "hex-fill", type: "fill", source: "hexes", minzoom: 12.8, maxzoom: 16.05, paint: { "fill-color": rampColor, "fill-opacity": hexFade(0.74) } });
+          m.addLayer({ id: "hex-line", type: "line", source: "hexes", minzoom: 12.8, maxzoom: 16.05, paint: { "line-color": dark ? "#161c23" : "#ffffff", "line-width": 1, "line-opacity": hexFade(0.9) } });
+          // Stage 3, exact spots.
+          m.addLayer({
+            id: "heat", type: "heatmap", source: "reports-flat", minzoom: 15.2,
+            paint: {
+              "heatmap-radius": spotRadius(10),
+              // Fixed strength: one report alone shows amber, a few in the same ~50 m turn red.
+              "heatmap-intensity": 2.2, "heatmap-weight": 1,
+              "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 15.3, 0, 16, 0.92],
               "heatmap-color": heatColor,
             },
           });
+          // An invisible 44 px tap target on each report at the closest stage: tapping a glow opens that report.
+          m.addLayer({ id: "spot-hit", type: "circle", source: "reports-flat", minzoom: 15.5, paint: { "circle-radius": 22, "circle-opacity": 0, "circle-stroke-width": 0 } });
           m.addLayer({ id: "hot-fill", type: "fill", source: "hotspots", paint: { "fill-color": GG.amber, "fill-opacity": 0.06 } });
           m.addLayer({ id: "hot-line", type: "line", source: "hotspots", paint: { "line-color": GG.amber, "line-width": 2.5, "line-dasharray": [2, 1.5] } });
           m.addLayer({
@@ -298,14 +399,33 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
           };
           m.on("click", "points", openPoint);
           m.on("click", "points-plain", openPoint);
-          const showTip = (e) => {
-            const f = e.features[0];
-            setTip({ x: e.point.x, y: e.point.y, count: f.properties.count });
+          m.on("click", "spot-hit", (e) => !m.queryRenderedFeatures(e.point, { layers: ["points", "points-plain"] }).length && openPoint(e));
+          m.on("click", "ward-fill", (e) => m.getZoom() < Z_WARDS_END && zoomToWard(e.features[0].geometry));
+          // Hexagon and 3D column counts: on hover with a mouse, on tap with a finger; a tap on empty map closes it.
+          const tipFor = (f, e) => {
+            const n = f.properties.count;
+            return f.layer.id === "grid3d"
+              ? { x: e.point.x, y: e.point.y, title: `${n} credible ${n === 1 ? "report" : "reports"}`, sub: latest.current.gridLabel || "One 250 m square" }
+              : { x: e.point.x, y: e.point.y, title: `${n} ${n === 1 ? "report" : "reports"}`, sub: `In this hexagon, about ${HEX_ACROSS_M} m across` };
           };
-          m.on("mousemove", "grid3d", showTip);
-          m.on("click", "grid3d", showTip);
-          m.on("mouseleave", "grid3d", () => setTip(null));
-          ["points", "points-plain", "grid3d"].forEach((id) => {
+          const TIP_LAYERS = ["grid3d", "hex-fill"];
+          const showTip = (e) => {
+            const z = m.getZoom();
+            const f = e.features[0];
+            if (f.layer.id === "hex-fill" && (z < 13.4 || z > 15.6)) return setTip(null); // only while hexagons are clearly shown
+            setTip(tipFor(f, e));
+          };
+          TIP_LAYERS.forEach((id) => {
+            m.on("mousemove", id, showTip);
+            m.on("mouseleave", id, () => setTip(null));
+          });
+          m.on("click", (e) => {
+            const f = m.queryRenderedFeatures(e.point, { layers: TIP_LAYERS.filter((id) => m.getLayer(id) && m.getLayoutProperty(id, "visibility") !== "none") })[0];
+            if (f) showTip({ ...e, features: [f] });
+            else setTip(null);
+          });
+          m.on("movestart", () => setTip(null));
+          ["points", "points-plain", "grid3d", "spot-hit", "ward-fill"].forEach((id) => {
             m.on("mouseenter", id, () => (m.getCanvas().style.cursor = "pointer"));
             m.on("mouseleave", id, () => (m.getCanvas().style.cursor = ""));
           });
@@ -329,6 +449,7 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
       markers.current.clusters.clear();
       markers.current.hotspots.forEach((mk) => mk.remove());
       markers.current.badges.forEach((mk) => mk.remove());
+      markers.current.wards.forEach((mk) => mk.remove());
       map.current?.remove();
       map.current = null;
       loaded.current = false;
@@ -347,6 +468,9 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
       m.getSource("reports")?.setData(fc);
       m.getSource("reports-flat")?.setData(fc);
       m.getSource("grid")?.setData(grid || EMPTY);
+      const counted = wardCounts(wards, feats, weightSeverity);
+      m.getSource("wards")?.setData(counted);
+      m.getSource("hexes")?.setData(hexBins(feats, weightSeverity));
       const hulls = (hotspots || []).filter((h) => h.hull).map((h) => ({ type: "Feature", geometry: h.hull, properties: { score: h.score } }));
       m.getSource("hotspots")?.setData({ type: "FeatureCollection", features: hulls });
       if (!fitted.current && feats.length) {
@@ -356,19 +480,19 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
       const is3d = mode === "3d";
       const vis = (on) => (on ? "visible" : "none");
       m.setLayoutProperty("grid3d", "visibility", vis(is3d));
-      m.setLayoutProperty("heat", "visibility", vis(!is3d && layers.heat));
+      const intensity = !is3d && layers.heat;
+      ["heat", "spot-hit", "ward-fill", "hex-fill", "hex-line"].forEach((id) => m.setLayoutProperty(id, "visibility", vis(intensity)));
+      ["ward-line", "ward-line-approx"].forEach((id) => m.setLayoutProperty(id, "visibility", vis(!is3d)));
       m.setLayoutProperty("points", "visibility", vis(!is3d && layers.clusters)); // single points between clusters
       m.setLayoutProperty("hot-fill", "visibility", vis(!is3d && layers.hotspots));
       m.setLayoutProperty("hot-line", "visibility", vis(!is3d && layers.hotspots));
       m.setPaintProperty("heat", "heatmap-weight", weightSeverity ? ["get", "severity"] : 1);
       // Markers without clusters: every report on its own, from an un-clustered source.
       ensureFlatPoints(m, !is3d && layers.markers && !layers.clusters, fc);
-      // Heat strength follows the busiest square, so the hottest place reaches red whatever the period or filter.
-      const { top, spots } = busyPlaces(feats);
-      const base = Math.min(1.4, Math.max(0.2, 2.2 / top));
-      m.setPaintProperty("heat", "heatmap-intensity", ["interpolate", ["linear"], ["zoom"], 10, base, 16, base * 1.8]);
+      const { spots } = busyPlaces(feats);
       // Number badges (heat view only; with clusters on, the cluster circles already count) and hotspot labels.
-      overlay.current = { spots, hotspots: hotspots || [], badges: !is3d && layers.heat && !layers.clusters, labels: !is3d && layers.hotspots };
+      const busyWards = counted.features.filter((w) => w.properties.count > 0).sort((a, b) => b.properties.count - a.properties.count);
+      overlay.current = { spots, wards: busyWards, wardLabels: intensity, hotspots: hotspots || [], badges: intensity && !layers.clusters, labels: !is3d && layers.hotspots };
       drawOverlays();
       const cam = is3d ? CAMERA_3D : { pitch: 0, bearing: 0 };
       if (reduceMotion()) m.jumpTo(cam);
@@ -379,7 +503,7 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
     else m.once("cp:data", apply);
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [points, grid, hotspots, mode, layers, weightSeverity, until, ready]);
+  }, [points, wards, grid, hotspots, mode, layers, weightSeverity, until, ready]);
 
   useEffect(() => {
     if (!focus || !map.current) return;
@@ -392,10 +516,10 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
   return (
     <div className="relative size-full">
       <div ref={box} className="size-full" role="region" aria-label="Map of reports" />
-      {tip && mode === "3d" && (
-        <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[120%] rounded-xl bg-inverse px-4 py-3 text-on-inverse shadow-3" style={{ left: tip.x, top: tip.y }}>
-          <p className="num fs-17 font-extrabold">{tip.count} credible reports</p>
-          <p className="text-sm text-on-inverse/85">{gridLabel || "One 250 m square"}</p>
+      {tip && (
+        <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[120%] rounded-xl bg-inverse px-3.5 py-2.5 text-on-inverse shadow-3" style={{ left: tip.x, top: tip.y }}>
+          <p className="num fs-16 font-extrabold">{tip.title}</p>
+          <p className="fs-13 text-on-inverse/85">{tip.sub}</p>
         </div>
       )}
       {tiles === false && <p className="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-surface/95 px-3 py-1 text-xs font-semibold shadow-1">Base map not installed (docs/MAPS.md)</p>}
