@@ -234,19 +234,20 @@ def test_card_shows_reporter_name_but_not_reputation_before_vote(citizens):
     assert seen["reporter"]["reputation_display"] is not None
 
 
-def test_status_filter_cannot_reveal_one_report_before_voting(citizens):
-    from app.routers.insights import snap_to_cell
+def test_filtered_map_keeps_exact_positions_but_hides_scores_before_voting(citizens):
+    # W18: the map shows reports matching the filters at their exact spot (no 250 m snapping), so the hot zones
+    # and 50 m glows are accurate. Status and scores still reach only voters, the reporter and admins.
     a, b = citizens(2)
     a.civic()
     plain = b.get("/api/insights/map", params={"days": 7}).json()["features"][0]
-    assert plain["properties"]["id"] and plain["properties"]["approximate"] is False
-    # With a result filter (status = all but resolved hidden), b's unvoted point loses its id and exact position.
-    hidden = b.get("/api/insights/map", params={"days": 7, "show_resolved": "false"}).json()["features"][0]
-    assert hidden["properties"]["id"] is None and hidden["properties"]["approximate"] is True
-    lat, lon = snap_to_cell(23.6241, 90.4991)
-    assert hidden["geometry"]["coordinates"] == [lon, lat]
+    filtered = b.get("/api/insights/map", params={"days": 7, "show_resolved": "false"}).json()["features"][0]
+    for f in (plain, filtered):
+        assert f["properties"]["id"] and f["properties"]["approximate"] is False
+        assert f["geometry"]["coordinates"] == [90.4991, 23.6241]
+        assert f["properties"]["results_visible"] is False and "status" not in f["properties"]
+        assert "credibility_display" not in f["properties"]
     mine = a.get("/api/insights/map", params={"days": 7, "show_resolved": "false"}).json()["features"][0]
-    assert mine["properties"]["id"] and mine["properties"]["approximate"] is False   # the reporter still sees it
+    assert mine["properties"]["results_visible"] is True and "status" in mine["properties"]
 
 
 def test_dashboard_summary_panels(citizens):

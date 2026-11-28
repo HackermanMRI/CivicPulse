@@ -24,6 +24,15 @@ const STATUS_OPTIONS = [
   ["uncertain", "Needs more verification"],
   ["not_supported", "Low credibility"],
 ];
+// What the map shows for each Status choice, for the legend's closing line.
+const MAP_SHOWS = {
+  credible: "credible and highly credible reports",
+  all: "reports of every status",
+  strongly_supported: "highly credible reports",
+  supported: "credible reports",
+  uncertain: "reports that need more verification",
+  not_supported: "low-credibility reports",
+};
 const DEFAULTS = { period: "30", category: "", status: "credible", ward: "", showResolved: false };
 const DAY = 86400000;
 
@@ -144,7 +153,6 @@ export default function Dashboard() {
   const [no3d, setNo3d] = useState(false);
   const [liveTag, setLiveTag] = useState(null);
   const [stage, setStage] = useState("wards"); // what the 2D map shows at its current zoom (MapView stageAt)
-  const [mapNote, setMapNote] = useState(false);
   const ctl = useRef(null);
   const timer = useRef(null);
 
@@ -157,10 +165,9 @@ export default function Dashboard() {
   const wards = useData(() => api("/api/wards"), [], "wards");
   const key = JSON.stringify(f);
   const summary = useData(() => api("/api/insights/summary", { query: { ...common, ...results } }), [key, live?.id], `dash-summary:${key}`);
-  // The map shows every report in the period, whatever its votes: no status or resolved filter, so it never
-  // depends on results (X1) and Status changes only the numbers and lists. Its cache key leaves those two out.
-  const mapKey = JSON.stringify([f.period, f.category, f.ward]);
-  const points = useData(() => api("/api/insights/map", { query: { ...common, status: "all", show_resolved: true } }), [mapKey, live?.id], `dash-map:${mapKey}`);
+  // The map follows every filter, Status included (Credible by default), so the map and the numbers always agree.
+  // Reports are drawn at their exact position (W18).
+  const points = useData(() => api("/api/insights/map", { query: { ...common, ...results } }), [key, live?.id], `dash-map:${key}`);
   const wardShapes = useData(() => api("/api/wards/shapes"), [], "ward-shapes");
   const grid = useData(() => (mode === "3d" ? api("/api/insights/grid", { query: { ...common, show_resolved: f.showResolved } }) : Promise.resolve(null)), [key, mode], `dash-grid:${mode}:${key}`);
   const hotspots = useData(() => api("/api/insights/hotspots"), [], "hotspots");
@@ -173,18 +180,6 @@ export default function Dashboard() {
     const t = setTimeout(() => setLiveTag(null), 6000);
     return () => clearTimeout(t);
   }, [live]);
-
-  // Changing Status or Show resolved doesn't change the map, so say so once, on the map, when it happens.
-  const firstFilters = useRef(true);
-  useEffect(() => {
-    if (firstFilters.current) {
-      firstFilters.current = false;
-      return undefined;
-    }
-    setMapNote(true);
-    const t = setTimeout(() => setMapNote(false), 5000);
-    return () => clearTimeout(t);
-  }, [f.status, f.showResolved]);
 
   const range = useMemo(() => {
     const end = Date.now();
@@ -420,11 +415,6 @@ export default function Dashboard() {
               setWeight={setWeight}
               onNearMe={nearMe}
             />
-            {mapNote && mode === "2d" && !liveTag && (
-              <p role="status" className="cp-pill-in absolute left-1/2 top-14 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-inverse px-3 py-1.5 text-center fs-13 font-semibold text-on-inverse shadow-2 md:top-4">
-                The map shows every report. Status and Show resolved change the numbers and lists.
-              </p>
-            )}
             {liveTag && (
               <span className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-inverse px-3 py-1.5 fs-13 font-bold text-on-inverse shadow-2">
                 <span className="relative size-2.5">
@@ -434,7 +424,7 @@ export default function Dashboard() {
                 {liveTag}
               </span>
             )}
-            <MapLegend mode={mode} stage={stage} layers={layers} weight={weight} approxWards={(wardShapes.data?.features || []).some((w) => w.properties.approximate)} />
+            <MapLegend mode={mode} stage={stage} layers={layers} weight={weight} shows={MAP_SHOWS[f.status] || "the matching reports"} approxWards={(wardShapes.data?.features || []).some((w) => w.properties.approximate)} />
           </div>
           {/* Time-lapse: a minor tool, so one slim row. Play adds the reports week by week; the slider picks a week. */}
           {mode === "2d" && (
@@ -565,20 +555,21 @@ const RAMP = `linear-gradient(90deg, ${RAMP_STOPS.map(([at, c]) => `${c} ${Math.
 // What the map draws as you zoom in, in the order you meet it.
 const STAGES = [
   ["wards", "Wards", "Each ward, by number of reports"],
-  ["areas", "Areas", "Hexagons, each about 170 m across"],
+  ["zones", "Zones", "Soft areas where reports gather"],
   ["spots", "Spots", "Each report, as a 50 m glow"],
 ];
 function StageIcon({ id }) {
   if (id === "wards") return <span className="block size-4 shrink-0 rounded-[3px] border-[1.5px] border-primary" style={{ background: RAMP_STOPS[1][1] }} />;
-  if (id === "areas")
+  if (id === "zones")
     return (
       <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden>
-        <polygon points="4,1.5 12,1.5 16,8 12,14.5 4,14.5 0,8" fill={RAMP_STOPS[3][1]} />
+        <path d="M2 8.5C1.4 4.6 5 1.6 8.6 2.3 12.9 3 15.2 6.4 14.2 10 13.3 13.4 9.6 14.6 6.3 13.6 3.9 12.9 2.4 11.2 2 8.5Z" fill={RAMP_STOPS[2][1]} fillOpacity="0.55" stroke={RAMP_STOPS[2][1]} />
+        <path d="M5.6 8.4C5.4 6.5 7.3 5.3 9 5.7 10.9 6.2 11.6 8 10.9 9.6 10.2 11.1 8.4 11.5 7 11 6.1 10.6 5.7 9.6 5.6 8.4Z" fill={RAMP_STOPS[4][1]} fillOpacity="0.8" />
       </svg>
     );
   return <span className="block size-4 shrink-0 rounded-full" style={{ background: `radial-gradient(circle, ${RAMP_STOPS[4][1]} 0 30%, ${RAMP_STOPS[2][1]} 55%, transparent 72%)` }} />;
 }
-function MapLegend({ mode, stage, layers, weight, approxWards }) {
+function MapLegend({ mode, stage, layers, weight, approxWards, shows }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
   const flat = mode === "2d";
@@ -635,7 +626,7 @@ function MapLegend({ mode, stage, layers, weight, approxWards }) {
                 </ul>
               ) : null}
               <p className="mt-2 border-t border-hair pt-2 text-primary">
-                Every report counts, whatever its votes. The Status filter changes the numbers and lists, not the map. A report is a claim: open it to check the evidence.
+                Showing {shows}. Change this with the Status filter. A report is a claim: open it to check the evidence.
               </p>
             </>
           ) : (

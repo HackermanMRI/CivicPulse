@@ -5,7 +5,6 @@ Counts and grid totals are aggregates and are shown to everyone who is signed in
 """
 from __future__ import annotations
 
-import math
 from collections import Counter
 from datetime import date, timedelta
 from typing import Literal
@@ -70,23 +69,6 @@ def _result_filters(q, status: StatusFilter, show_resolved: bool):
     if not show_resolved:
         q = q.filter(or_(Report.event_id.is_(None), Report.event_id.not_in(_resolved_events())))
     return q
-
-
-def _uses_results(status: StatusFilter, show_resolved: bool) -> bool:
-    return status != "all" or not show_resolved
-
-
-# 250 m grid in Web Mercator, the same cells as GRID_SQL. Snapping a point to its cell centre hides the exact
-# report while revealing nothing the 3D grid does not already show to every signed-in user (X1).
-_R = 6378137.0
-
-
-def snap_to_cell(lat: float, lon: float, cell_m: float = 250.0) -> tuple[float, float]:
-    x = math.radians(lon) * _R
-    y = math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * _R
-    cx = (math.floor(x / cell_m) + 0.5) * cell_m
-    cy = (math.floor(y / cell_m) + 0.5) * cell_m
-    return math.degrees(2 * math.atan(math.exp(cy / _R)) - math.pi / 2), math.degrees(cx / _R)
 
 
 def band(score: float) -> str:
@@ -181,9 +163,10 @@ def map_points(days: int | None = Query(None, ge=1, le=366), start: date | None 
                category: str | None = Query(None, max_length=40), ward_id: int | None = None,
                status: StatusFilter = "all", show_resolved: bool = True,
                user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Map points. X1: status and scores only for reports the viewer voted on or posted. When a status or
-    resolved filter is on, the other points are snapped to their 250 m cell and lose their id, so a filter can't be
-    used to learn one report's result before voting."""
+    """Map points for the reports that match the dashboard filters, at their exact positions (user decision W18,
+    29 Nov 2026). This relaxes X1 on purpose: with the default Credible filter, a report's presence on the map shows
+    it is credible, even to someone who has not voted on it yet. The status label and scores themselves are still
+    sent only for reports the viewer voted on or posted."""
     since, until = _window(days, start, end)
     g = cast(Report.location, Geometry)
     q = _result_filters(_civic(db, since, until, category, ward_id), status, show_resolved)
@@ -193,7 +176,6 @@ def map_points(days: int | None = Query(None, ge=1, le=366), start: date | None 
     ids = [r.id for r, *_ in rows]
     voted = {rid for rid, in db.query(Vote.report_id).filter(Vote.voter_id == user.id, Vote.replaced_at.is_(None),
                                                             Vote.report_id.in_(ids)).all()} if ids else set()
-    hide = _uses_results(status, show_resolved)
     params = get_params()
     severity = {c.code: round(params.severity(c.code), 3) for c in params.categories}
     features = []
@@ -206,9 +188,6 @@ def map_points(days: int | None = Query(None, ge=1, le=366), start: date | None 
         if sees:                                                                     # X1
             props.update(results_visible=True, status=r.status, status_label=status_label(r.status),
                          credibility_display=to_display(r.credibility), uncertainty_display=to_display(r.uncertainty))
-        elif hide:
-            lat, lon = snap_to_cell(lat, lon)
-            props.update(id=None, approximate=True)
         features.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": props})
     return {"type": "FeatureCollection", "features": features}
 

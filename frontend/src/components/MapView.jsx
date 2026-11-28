@@ -1,14 +1,17 @@
-import maplibregl from "maplibre-gl";
+// MapLibre 6 ships as ES modules only (no default export) and needs its worker URL set once when bundled with Vite.
+import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { COLUMN_STEPS, HEAT_STOPS, RAMP_STOPS, rampAt } from "./MapControls.jsx";
-import { HEX_ACROSS_M, bboxOf, hexBins, wardCounts } from "./mapIntensity.js";
+import { bboxOf, countInZone, hotZones, wardCounts } from "./mapIntensity.js";
 
 const GG = { ink: "#1c3d3d", primary: "#357575", line: "#86c8c8", soft: "#bee1e1", mid: "#4fa3a3", amber: "#b7791f" };
 const EMPTY = { type: "FeatureCollection", features: [] };
 const CAMERA_3D = { pitch: 50, bearing: -20 };
 let protocolAdded = false;
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 async function tilesAvailable() {
   try {
@@ -79,13 +82,13 @@ const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)
 const heatColor = ["interpolate", ["linear"], ["heatmap-density"], ...HEAT_STOPS.flat()];
 
 // Semantic zoom (one picture per distance, like a traffic map): zoomed out, each ward is coloured by how many
-// reports it has; closer, ~170 m hexagons show where inside the ward; closest, each report glows over about 50 m.
-// Neighbouring stages cross-fade, so there is never a jump. The map asks for every report with no status or
-// resolved filter, so the server never needs to move a report (X1) and positions are exact at every stage.
-const Z_WARDS_END = 13.5; // ward colours and ward labels below this zoom; hexagons, badges and hotspot labels above
+// reports it has; closer, soft hot zones show where inside the ward reports gather; closest, each report glows over
+// about 50 m. Neighbouring stages cross-fade, so there is never a jump. Every stage draws the reports that match
+// the dashboard filters (Credible by default), at their exact positions (W18).
+const Z_WARDS_END = 13.5; // ward colours and ward labels below this zoom; hot zones, badges and hotspot labels above
 const Z_SPOTS = 15.7; // exact glows from here
 export function stageAt(z) {
-  return z < Z_WARDS_END ? "wards" : z < Z_SPOTS ? "areas" : "spots";
+  return z < Z_WARDS_END ? "wards" : z < Z_SPOTS ? "zones" : "spots";
 }
 const rampColor = ["interpolate", ["linear"], ["get", "t"], ...RAMP_STOPS.flat()];
 
@@ -174,6 +177,7 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
   const overlay = useRef(null); // what drawOverlays shows: busy spots, hotspots, and which of them are on
   latest.current = { points, mode, layers, onOpenReport, onStage, gridLabel };
   const stage = useRef(null);
+  const shown = useRef({ feats: [], zones: null }); // the reports and zones on screen, for zone tap counts
 
   useImperativeHandle(ref, () => ({
     zoomIn: () => map.current?.zoomIn(),
@@ -336,9 +340,9 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
           m.addSource("grid", { type: "geojson", data: EMPTY });
           m.addSource("hotspots", { type: "geojson", data: EMPTY });
           m.addSource("wards", { type: "geojson", data: EMPTY });
-          m.addSource("hexes", { type: "geojson", data: EMPTY });
+          m.addSource("zones", { type: "geojson", data: EMPTY });
           const dark = document.documentElement.dataset.theme === "dark";
-          // Stage 1, wards: filled by report count, fading out as hexagons fade in. A ward with no reports keeps
+          // Stage 1, wards: filled by report count, fading out as the hot zones fade in. A ward with no reports keeps
           // only its outline. Outlines stay at every zoom (dashed: no mapped boundary, the ward's fallback circle).
           m.addLayer({
             id: "ward-fill", type: "fill", source: "wards", maxzoom: 14,
@@ -350,10 +354,11 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
           const wardLine = { "line-color": dark ? GG.line : GG.primary, "line-opacity": dark ? 0.5 : 0.6, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 15, 1.8] };
           m.addLayer({ id: "ward-line", type: "line", source: "wards", filter: ["!=", ["get", "approximate"], true], paint: wardLine });
           m.addLayer({ id: "ward-line-approx", type: "line", source: "wards", filter: ["==", ["get", "approximate"], true], paint: { ...wardLine, "line-dasharray": [2, 1.5] } });
-          // Stage 2, hexagons about 170 m across.
-          const hexFade = (v) => ["interpolate", ["linear"], ["zoom"], 12.9, 0, 13.9, v, 15.3, v, 16, 0];
-          m.addLayer({ id: "hex-fill", type: "fill", source: "hexes", minzoom: 12.8, maxzoom: 16.05, paint: { "fill-color": rampColor, "fill-opacity": hexFade(0.74) } });
-          m.addLayer({ id: "hex-line", type: "line", source: "hexes", minzoom: 12.8, maxzoom: 16.05, paint: { "line-color": dark ? "#161c23" : "#ffffff", "line-width": 1, "line-opacity": hexFade(0.9) } });
+          // Stage 2, hot zones: nested soft areas, one per density level. Each level is drawn see-through on top of the
+          // one below, so the colour deepens towards the core, with a thin edge in the level's own colour.
+          const zoneFade = (v) => ["interpolate", ["linear"], ["zoom"], 12.9, 0, 13.9, v, 15.3, v, 16, 0];
+          m.addLayer({ id: "zone-fill", type: "fill", source: "zones", minzoom: 12.8, maxzoom: 16.05, paint: { "fill-color": rampColor, "fill-opacity": zoneFade(0.42) } });
+          m.addLayer({ id: "zone-line", type: "line", source: "zones", minzoom: 12.8, maxzoom: 16.05, paint: { "line-color": rampColor, "line-width": 1.2, "line-opacity": zoneFade(0.85) } });
           // Stage 3, exact spots.
           m.addLayer({
             id: "heat", type: "heatmap", source: "reports-flat", minzoom: 15.2,
@@ -394,25 +399,29 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
 
           const openPoint = (e) => {
             const p = e.features[0].properties;
-            if (p.approximate || !p.id || p.id === "null") return; // snapped points have no id (X1)
+            if (p.approximate || !p.id || p.id === "null") return; // nothing to open without an id
             latest.current.onOpenReport?.(p.id);
           };
           m.on("click", "points", openPoint);
           m.on("click", "points-plain", openPoint);
           m.on("click", "spot-hit", (e) => !m.queryRenderedFeatures(e.point, { layers: ["points", "points-plain"] }).length && openPoint(e));
           m.on("click", "ward-fill", (e) => m.getZoom() < Z_WARDS_END && zoomToWard(e.features[0].geometry));
-          // Hexagon and 3D column counts: on hover with a mouse, on tap with a finger; a tap on empty map closes it.
+          // Hot zone and 3D column counts: on hover with a mouse, on tap with a finger; a tap on empty map closes it.
+          // A zone's count is worked out now, for that zone only (countInZone), from its full shape.
           const tipFor = (f, e) => {
-            const n = f.properties.count;
-            return f.layer.id === "grid3d"
-              ? { x: e.point.x, y: e.point.y, title: `${n} credible ${n === 1 ? "report" : "reports"}`, sub: latest.current.gridLabel || "One 250 m square" }
-              : { x: e.point.x, y: e.point.y, title: `${n} ${n === 1 ? "report" : "reports"}`, sub: `In this hexagon, about ${HEX_ACROSS_M} m across` };
+            if (f.layer.id === "grid3d") {
+              const n = f.properties.count;
+              return { x: e.point.x, y: e.point.y, title: `${n} credible ${n === 1 ? "report" : "reports"}`, sub: latest.current.gridLabel || "One 250 m square" };
+            }
+            const zone = shown.current.zones?.features[f.id];
+            const n = zone ? countInZone(zone, shown.current.feats) : 0;
+            return { x: e.point.x, y: e.point.y, title: `${n} ${n === 1 ? "report" : "reports"}`, sub: "In this zone" };
           };
-          const TIP_LAYERS = ["grid3d", "hex-fill"];
+          const TIP_LAYERS = ["grid3d", "zone-fill"];
           const showTip = (e) => {
             const z = m.getZoom();
             const f = e.features[0];
-            if (f.layer.id === "hex-fill" && (z < 13.4 || z > 15.6)) return setTip(null); // only while hexagons are clearly shown
+            if (f.layer.id === "zone-fill" && (z < 13.4 || z > 15.6)) return setTip(null); // only while zones are clearly shown
             setTip(tipFor(f, e));
           };
           TIP_LAYERS.forEach((id) => {
@@ -425,7 +434,7 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
             else setTip(null);
           });
           m.on("movestart", () => setTip(null));
-          ["points", "points-plain", "grid3d", "spot-hit", "ward-fill"].forEach((id) => {
+          ["points", "points-plain", "grid3d", "spot-hit", "ward-fill", "zone-fill"].forEach((id) => {
             m.on("mouseenter", id, () => (m.getCanvas().style.cursor = "pointer"));
             m.on("mouseleave", id, () => (m.getCanvas().style.cursor = ""));
           });
@@ -470,7 +479,9 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
       m.getSource("grid")?.setData(grid || EMPTY);
       const counted = wardCounts(wards, feats, weightSeverity);
       m.getSource("wards")?.setData(counted);
-      m.getSource("hexes")?.setData(hexBins(feats, weightSeverity));
+      const zones = hotZones(feats, weightSeverity);
+      shown.current = { feats, zones };
+      m.getSource("zones")?.setData(zones);
       const hulls = (hotspots || []).filter((h) => h.hull).map((h) => ({ type: "Feature", geometry: h.hull, properties: { score: h.score } }));
       m.getSource("hotspots")?.setData({ type: "FeatureCollection", features: hulls });
       if (!fitted.current && feats.length) {
@@ -481,7 +492,7 @@ const MapView = forwardRef(function MapView({ points, wards, grid, hotspots, mod
       const vis = (on) => (on ? "visible" : "none");
       m.setLayoutProperty("grid3d", "visibility", vis(is3d));
       const intensity = !is3d && layers.heat;
-      ["heat", "spot-hit", "ward-fill", "hex-fill", "hex-line"].forEach((id) => m.setLayoutProperty(id, "visibility", vis(intensity)));
+      ["heat", "spot-hit", "ward-fill", "zone-fill", "zone-line"].forEach((id) => m.setLayoutProperty(id, "visibility", vis(intensity)));
       ["ward-line", "ward-line-approx"].forEach((id) => m.setLayoutProperty(id, "visibility", vis(!is3d)));
       m.setLayoutProperty("points", "visibility", vis(!is3d && layers.clusters)); // single points between clusters
       m.setLayoutProperty("hot-fill", "visibility", vis(!is3d && layers.hotspots));
