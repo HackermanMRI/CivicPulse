@@ -118,7 +118,7 @@ def _addresses(db: Session, user: User) -> list[dict]:
     rows = (db.query(UserAddress, Ward).outerjoin(Ward, Ward.id == UserAddress.ward_id)
             .filter(UserAddress.user_id == user.id).order_by(UserAddress.created_at).all())
     return [{"id": str(a.id), "kind": a.kind, "ward_id": a.ward_id,
-             "ward_name_en": w.name_en if w else "Outside the pilot area", "ward_name_bn": w.name_bn if w else None}
+             "ward_name_en": w.name_en if w else "Outside our service area", "ward_name_bn": w.name_bn if w else None}
             for a, w in rows]
 
 
@@ -268,7 +268,7 @@ def list_addresses(user: User = Depends(current_user), db: Session = Depends(get
 @router.post("/addresses", status_code=201)
 def add_address(body: AddressIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if body.ward_id is not None and db.get(Ward, body.ward_id) is None:
-        raise HTTPException(status_code=422, detail="Choose a ward from the pilot list.")
+        raise HTTPException(status_code=422, detail="Choose a ward from the list.")
     if db.query(UserAddress).filter_by(user_id=user.id, ward_id=body.ward_id, kind=body.kind).first():
         raise HTTPException(status_code=409, detail="You already added this area.")
     db.add(UserAddress(user_id=user.id, ward_id=body.ward_id, kind=body.kind))

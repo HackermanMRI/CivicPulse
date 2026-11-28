@@ -55,7 +55,7 @@ class UserAddress(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    ward_id: Mapped[int | None] = mapped_column(ForeignKey("wards.id"))  # null = outside the pilot area
+    ward_id: Mapped[int | None] = mapped_column(ForeignKey("wards.id"))  # null = outside the service area
     kind: Mapped[str] = mapped_column(ADDRESS_KIND, nullable=False)
     created_at: Mapped[datetime] = created_at()
 

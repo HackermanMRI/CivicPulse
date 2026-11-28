@@ -13,8 +13,8 @@ export const kindLabel = (k) => (KINDS.find(([v]) => v === k) || [k, k])[1];
 export function AreaCard({ kind, name, onRemove, removable = true }) {
   return (
     <div className="flex min-h-[68px] items-center gap-3 rounded-2xl border border-line bg-surface px-4">
-      <span className="rounded-full bg-soft px-3 py-1 text-[13px] font-bold">{kindLabel(kind)}</span>
-      <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">{name}</span>
+      <span className="rounded-full bg-soft px-3 py-1 fs-13 font-bold">{kindLabel(kind)}</span>
+      <span className="min-w-0 flex-1 truncate fs-17 font-semibold">{name}</span>
       {removable && (
         <button type="button" onClick={onRemove} className="-mr-2 grid size-11 place-items-center rounded-full hover:bg-soft/60" aria-label={`Remove ${name}`}>
           <Icon name="x" className="size-5" strokeWidth={2.2} />
@@ -51,7 +51,7 @@ export function AreaEditor({ areas, wards, onAdd, onRemove, busy }) {
             </button>
           ))}
         </div>
-        <label htmlFor="ward-pick" className="mt-4 block text-[15px] font-bold">
+        <label htmlFor="ward-pick" className="mt-4 block fs-15 font-bold">
           Ward
         </label>
         <Select
@@ -63,10 +63,10 @@ export function AreaEditor({ areas, wards, onAdd, onRemove, busy }) {
             const v = e.target.value;
             if (!v) return;
             const w = wards.find((x) => String(x.id) === v);
-            onAdd(kind, v === "none" ? null : Number(v), v === "none" ? "Outside the pilot area" : w?.name_en || "");
+            onAdd(kind, v === "none" ? null : Number(v), v === "none" ? "Outside our service area" : w?.name_en || "");
           }}
         >
-          <option value="">Choose from the pilot wards</option>
+          <option value="">Choose your ward</option>
           {wards
             .filter((w) => !taken.has(String(w.id)))
             .map((w) => (
@@ -75,10 +75,10 @@ export function AreaEditor({ areas, wards, onAdd, onRemove, busy }) {
                 {w.is_demo ? " (DEMO)" : ""}
               </option>
             ))}
-          {!taken.has("none") && <option value="none">Outside the pilot area</option>}
+          {!taken.has("none") && <option value="none">Outside our service area</option>}
         </Select>
-        <p className="mt-3 text-[15px] leading-relaxed text-ink/85">
-          Not in Narayanganj or Bashundhara? Choose <b>Outside the pilot area</b>. You can still use the app, but your feed will be empty.
+        <p className="mt-3 fs-15 leading-relaxed text-ink/85">
+          Not in Narayanganj or Bashundhara? Choose <b>Outside our service area</b>. You can still use the app, but your feed will be empty.
         </p>
       </div>
     </div>

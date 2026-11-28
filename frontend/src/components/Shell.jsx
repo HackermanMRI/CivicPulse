@@ -54,7 +54,7 @@ export function SwitchPill({ module, className }) {
       data-module={MODULE[module].other}
       onClick={() => navigate(other.home)}
       className={cx(
-        "press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-[15px] font-bold text-on-primary shadow-[0_6px_16px_-8px_color-mix(in_srgb,var(--primary)_80%,transparent)] hover:brightness-105",
+        "press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 fs-15 font-bold md:gap-2 md:px-4 text-on-primary shadow-[0_6px_16px_-8px_color-mix(in_srgb,var(--primary)_80%,transparent)] hover:brightness-105",
         className,
       )}
     >
@@ -72,7 +72,7 @@ function Badge({ n, className }) {
       initial={{ scale: 0.4 }}
       animate={{ scale: 1 }}
       transition={{ type: "spring", stiffness: 700, damping: 18 }}
-      className={cx("num grid h-5 min-w-5 place-items-center rounded-full bg-err px-1 text-[12px] font-bold leading-none text-white ring-2 ring-surface", className)}
+      className={cx("num grid h-5 min-w-5 place-items-center rounded-full bg-err px-1 fs-12 font-bold leading-none text-white ring-2 ring-surface", className)}
     >
       {n > 99 ? "99+" : n}
     </m.span>
@@ -172,15 +172,15 @@ function DesktopBar({ module, items, active, badge }) {
 function PhoneBar({ module, title }) {
   const mod = MODULE[module];
   return (
-    <header className="glass sticky top-0 z-30 rounded-b-[26px] border-t-0 pt-[env(safe-area-inset-top)] md:hidden">
-      <div className="flex min-h-16 items-center gap-3 px-4">
+    <header className="glass sticky top-0 z-30 rounded-b-[22px] border-t-0 pt-[env(safe-area-inset-top)] md:hidden">
+      <div className="flex min-h-[54px] items-center gap-2.5 px-3.5">
         {title ? (
           <span className="display text-lg">{title}</span>
         ) : (
           <Link to={mod.home} className="flex min-h-11 items-center gap-3">
             <Logo icon={mod.icon} size="sm" />
             <span className="leading-tight">
-              <span className="display block text-[17px]">{mod.name}</span>
+              <span className="display block fs-17">{mod.name}</span>
               <span className="block text-xs font-semibold text-muted">{APP_NAME}</span>
             </span>
           </Link>
@@ -221,23 +221,23 @@ function BottomBar({ items, active, badge }) {
       transition={springSoft}
       onFocusCapture={() => setHidden(false)}
     >
-      <ul className="glass mx-auto grid h-[70px] max-w-lg grid-cols-5 items-stretch rounded-[26px] px-1">
+      <ul className="glass mx-auto grid h-[62px] max-w-lg grid-cols-5 items-stretch rounded-[24px] px-1">
         {items.map((it) => {
           const on = active(it.to);
           return (
             <li key={it.to} className="flex justify-center">
-              <Link to={it.to} aria-current={on ? "page" : undefined} className="press relative flex w-full flex-col items-center justify-end gap-0.5 pb-2 text-[12.5px]">
+              <Link to={it.to} aria-current={on ? "page" : undefined} className="press relative flex w-full flex-col items-center justify-end gap-0.5 pb-1.5 fs-12.5">
                 {it.raised ? (
-                  <span className="absolute -top-7 grid size-[58px] place-items-center rounded-[20px] bg-primary text-on-primary shadow-[0_10px_24px_-6px_color-mix(in_srgb,var(--primary)_70%,transparent)] ring-[5px] ring-bg">
-                    <Icon name="plus" className="size-7" strokeWidth={2.4} />
+                  <span className="absolute -top-6 grid size-[52px] place-items-center rounded-[18px] bg-primary text-on-primary shadow-[0_10px_24px_-6px_color-mix(in_srgb,var(--primary)_70%,transparent)] ring-[5px] ring-bg">
+                    <Icon name="plus" className="size-6" strokeWidth={2.4} />
                   </span>
                 ) : (
-                  <span className={cx("relative grid h-8 w-14 place-items-center rounded-full", on ? "text-ink" : "text-muted")}>
+                  <span className={cx("relative grid h-7 w-12 place-items-center rounded-full", on ? "text-ink" : "text-muted")}>
                     {on && <NavPill group="bottom" className="absolute inset-0 rounded-full bg-primary/15" />}
                     {it.icon === "user" && user?.avatar_url ? (
-                      <Avatar src={user.avatar_url} text={initials(user.display_name)} className={cx("relative size-7 text-xs", on && "ring-2 ring-primary ring-offset-1 ring-offset-surface")} />
+                      <Avatar src={user.avatar_url} text={initials(user.display_name)} className={cx("relative size-[26px] text-xs", on && "ring-2 ring-primary ring-offset-1 ring-offset-surface")} />
                     ) : (
-                      <Icon name={it.icon} className="relative size-6" strokeWidth={on ? 2.3 : 1.9} />
+                      <Icon name={it.icon} className="relative size-[22px]" strokeWidth={on ? 2.3 : 1.9} />
                     )}
                     {it.icon === "bell" && <Badge n={badge} className="absolute -top-1 right-2" />}
                   </span>
@@ -265,7 +265,7 @@ export function Shell({ module, children, wide, title, bare }) {
         <OfflineBanner />
         <DesktopBar module={module} items={items} active={active} badge={badge} />
         {!bare && <PhoneBar module={module} title={title} />}
-        <main className={cx("cp-page-in relative mx-auto px-4 pb-36 md:px-5 md:pb-14 md:pt-6", bare ? "pt-4" : "pt-3", wide ? "max-w-[1360px]" : "max-w-2xl")}>{children}</main>
+        <main className={cx("cp-page-in relative mx-auto px-3.5 pb-32 md:px-5 md:pb-14 md:pt-6", bare ? "pt-4" : "pt-3", wide ? "max-w-[1360px]" : "max-w-2xl")}>{children}</main>
         <BottomBar items={items} active={active} badge={badge} />
         <Toasts />
       </div>

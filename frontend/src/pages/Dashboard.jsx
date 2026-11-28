@@ -32,12 +32,85 @@ function dhakaYearStart() {
   return `${y}-01-01`;
 }
 
-function Kpi({ label, value, sub, first }) {
+// On phones the numbers are compact tiles in a sideways strip under the map; from md up, the full row as before.
+// Phones: all five numbers at once in a compact 3-column grid (Top category spans two). md and up: the full row.
+function Kpi({ label, value, sub, first, wide }) {
   return (
-    <div className={cx("min-w-0 px-4 py-4", !first && "border-l border-line")}>
-      <p className="text-sm font-semibold text-primary">{label}</p>
-      <p className="num mt-1 truncate text-[34px] font-extrabold leading-10">{value ?? "—"}</p>
-      {sub && <p className="text-sm text-primary">{sub}</p>}
+    <div className={cx("min-w-0 rounded-xl border border-hair bg-surface px-2.5 py-2 md:rounded-none md:border-0 md:bg-transparent md:px-4 md:py-4", wide && "col-span-2 md:col-span-1", !first && "md:border-l md:border-line")}>
+      <p className="truncate fs-12 font-semibold text-primary md:text-sm">{label}</p>
+      <p className="num truncate fs-22 font-extrabold leading-tight md:mt-1 md:fsd-34 md:leading-10">{value ?? "—"}</p>
+      {sub && <p className="truncate fs-12 text-primary md:text-sm">{sub}</p>}
+    </div>
+  );
+}
+
+// Phones: the map's buttons float on the map (as in Google Maps) instead of taking a row above it.
+// Layers opens a small menu with the same switches as the desktop toolbar.
+const LAYER_NAMES = [
+  ["heat", "Heatmap"],
+  ["hotspots", "Hotspots"],
+  ["clusters", "Clusters"],
+  ["markers", "Markers"],
+];
+function MapPhoneControls({ mode, setMode, layers, setLayers, weight, setWeight, onNearMe }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => !box.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const on = LAYER_NAMES.filter(([k]) => layers[k]).length;
+  const chip = "press hit relative inline-flex h-[34px] items-center gap-1.5 rounded-lg border border-line/80 bg-surface px-2.5 fs-13 font-bold shadow-1";
+  return (
+    <div ref={box} className="absolute left-3 top-3 z-10 flex items-start gap-1.5 md:hidden">
+      {mode === "2d" && (
+        <div className="relative">
+          <button type="button" className={chip} aria-expanded={open} aria-controls="map-layers" onClick={() => setOpen((o) => !o)}>
+            <Icon name="map" className="size-4" />
+            Layers
+            <span className="num grid size-[18px] place-items-center rounded-full bg-primary fs-12 text-on-primary">{on}</span>
+          </button>
+          {open && (
+            <div id="map-layers" className="cp-legend-in absolute left-0 top-full mt-1.5 w-52 rounded-xl border border-line/80 bg-surface p-1.5 shadow-2">
+              {LAYER_NAMES.map(([k, name]) => (
+                <label key={k} className="flex min-h-11 items-center gap-2.5 rounded-lg px-2 fs-14 font-semibold hover:bg-soft/40">
+                  <input type="checkbox" className="size-[18px] accent-[var(--primary)]" checked={layers[k]} onChange={() => setLayers({ ...layers, [k]: !layers[k] })} />
+                  {name}
+                </label>
+              ))}
+              <div className="my-1 border-t border-hair" />
+              <label className="flex min-h-11 items-center gap-2.5 rounded-lg px-2 fs-14 font-semibold hover:bg-soft/40">
+                <input type="checkbox" className="size-[18px] accent-[var(--primary)]" checked={weight} onChange={() => setWeight(!weight)} />
+                Weight by severity
+              </label>
+            </div>
+          )}
+        </div>
+      )}
+      <Segmented
+        compact
+        dark
+        label="Map view"
+        value={mode}
+        onChange={setMode}
+        className="shadow-1"
+        options={[
+          { value: "2d", label: "2D" },
+          { value: "3d", label: "3D" },
+        ]}
+      />
+      {mode === "2d" && (
+        <button type="button" className={cx(chip, "w-[34px] justify-center px-0")} onClick={onNearMe} aria-label="Near me">
+          <Icon name="locate" className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -48,7 +121,7 @@ function SideHead({ children }) {
 
 function LayerChip({ on, onClick, children }) {
   return (
-    <button onClick={onClick} aria-pressed={on} className={cx("min-h-11 rounded-full border-[1.5px] px-4 text-[15px] font-bold", on ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink")}>
+    <button onClick={onClick} aria-pressed={on} className={cx("min-h-11 rounded-full border-[1.5px] px-4 fs-15 font-bold", on ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-ink")}>
       {children}
     </button>
   );
@@ -60,6 +133,7 @@ export default function Dashboard() {
   const { query } = useRoute();
   const [f, setF] = useState(DEFAULTS);
   const [mode, setMode] = useState("2d");
+  const [filtersOpen, setFiltersOpen] = useState(false); // phones: the Filters panel
   // The heat map is what you see first (busiest places glow red, with number badges); clusters are one tap away.
   const [layers, setLayers] = useState({ markers: false, clusters: false, heat: true, hotspots: true });
   const [weight, setWeight] = useState(false);
@@ -135,6 +209,7 @@ export default function Dashboard() {
   const hs = (hotspots.data || []).filter((h) => !f.category || h.category.code === f.category).slice(0, 3);
   const weekOf = new Date(until ?? range.end);
   const isDefault = JSON.stringify(f) === JSON.stringify(DEFAULTS);
+  const activeFilters = [f.category !== DEFAULTS.category, f.status !== DEFAULTS.status, f.ward !== DEFAULTS.ward, f.showResolved !== DEFAULTS.showResolved].filter(Boolean).length;
   const periodLabel = { 7: "last 7 days", 30: "last 30 days", year: "this year" }[f.period];
   const topCats = s ? s.by_category.filter((c) => c.count > 0) : [];
   const catRows = topCats.length > 5 ? [...topCats.slice(0, 4).map((c) => ({ label: c.name_en, value: c.count })), { label: `Other ${topCats.length - 4}`, value: topCats.slice(4).reduce((a, c) => a + c.count, 0) }] : topCats.map((c) => ({ label: c.name_en, value: c.count }));
@@ -142,16 +217,19 @@ export default function Dashboard() {
   return (
     <Shell module="gg" wide>
       {s?.includes_demo_data && (
-        <p className="mb-4 flex items-center gap-2 rounded-xl bg-err-soft px-4 py-2.5 text-sm font-semibold text-err">
+        <p className="mb-2 flex items-center gap-2 rounded-lg bg-err-soft px-3 py-1.5 fs-12 font-semibold text-err md:mb-4 md:rounded-xl md:px-4 md:py-2.5 md:text-sm">
           <Icon name="info" className="size-4 shrink-0" />
-          This dashboard includes synthetic DEMO data. It is for demonstration only and never used in research results.
+          <span className="md:hidden">Includes synthetic DEMO data, for demonstration only.</span>
+          <span className="hidden md:inline">This dashboard includes synthetic DEMO data. It is for demonstration only and never used in research results.</span>
         </p>
       )}
 
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-        <h1 className="display mr-2 text-[28px] leading-9">{ward ? ward.name_en : "All pilot wards"}</h1>
+      {/* Filter bar. Phones: title, time window and a Filters button (the other filters fold away so the map comes
+          first). md and up: everything in one row as before. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 md:gap-y-3">
+        <h1 className="display mr-2 w-full fs-18 leading-tight md:w-auto md:fsd-28 md:leading-9">{ward ? ward.name_en : "All wards"}</h1>
         <Segmented
+          compact
           label="Time window"
           value={f.period}
           onChange={(period) => set({ period })}
@@ -161,7 +239,19 @@ export default function Dashboard() {
             { value: "year", label: "This year" },
           ]}
         />
-        <label className="flex items-center gap-2 text-[15px] font-bold">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((o) => !o)}
+          aria-expanded={filtersOpen}
+          aria-controls="dash-filters"
+          className={cx("press hit relative ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 fs-13 font-bold md:hidden", filtersOpen ? "border-ink bg-inverse text-on-inverse" : "border-line bg-surface")}
+        >
+          <Icon name="sliders" className="size-4" />
+          Filters
+          {activeFilters > 0 && <span className="num grid size-5 place-items-center rounded-full bg-primary fs-12 text-on-primary">{activeFilters}</span>}
+        </button>
+        <div id="dash-filters" className={cx("w-full flex-wrap items-center gap-x-2 gap-y-2 md:contents", filtersOpen ? "flex" : "hidden")}>
+        <label className="flex items-center gap-2 fs-15 font-bold">
           Category
           <Select compact className="w-36" value={f.category} onChange={(e) => set({ category: e.target.value })}>
             <option value="">All {cats.data?.length || 7} categories</option>
@@ -172,7 +262,7 @@ export default function Dashboard() {
             ))}
           </Select>
         </label>
-        <label className="flex items-center gap-2 text-[15px] font-bold">
+        <label className="flex items-center gap-2 fs-15 font-bold">
           Status
           <Select compact className="w-56" value={f.status} onChange={(e) => set({ status: e.target.value })}>
             {STATUS_OPTIONS.map(([v, l]) => (
@@ -182,10 +272,10 @@ export default function Dashboard() {
             ))}
           </Select>
         </label>
-        <label className="flex items-center gap-2 text-[15px] font-bold">
+        <label className="flex items-center gap-2 fs-15 font-bold">
           Ward
           <Select compact className="w-36" value={f.ward} onChange={(e) => set({ ward: e.target.value })}>
-            <option value="">All pilot wards</option>
+            <option value="">All wards</option>
             {(wards.data || []).map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name_en}
@@ -194,21 +284,28 @@ export default function Dashboard() {
           </Select>
         </label>
         <Checkbox id="resolved" checked={f.showResolved} onChange={(showResolved) => set({ showResolved })} label="Show resolved" />
+        <button onClick={() => setF(DEFAULTS)} disabled={isDefault} className="min-h-11 font-bold text-primary underline-offset-4 hover:underline disabled:text-ink/40 disabled:no-underline md:hidden">
+          Reset filters
+        </button>
+        </div>
       </div>
-      <button onClick={() => setF(DEFAULTS)} disabled={isDefault} className="mt-2 min-h-11 font-bold text-primary underline-offset-4 hover:underline disabled:text-ink/40 disabled:no-underline">
+      <button onClick={() => setF(DEFAULTS)} disabled={isDefault} className="mt-2 hidden min-h-11 font-bold text-primary underline-offset-4 hover:underline disabled:text-ink/40 disabled:no-underline md:inline-block">
         Reset filters
       </button>
 
+      {/* Phones: map first, then the numbers (flex order). md and up: numbers, then map, as before. */}
+      <div className="mt-2 flex flex-col md:mt-0 md:block">
+
       {/* KPIs */}
-      <section className="mt-3 grid grid-cols-2 border-y border-line sm:grid-cols-3 lg:grid-cols-5" aria-label="Key numbers" aria-busy={summary.loading}>
+      <section className="order-2 mt-2 grid grid-cols-3 gap-1.5 md:order-none md:mt-3 md:gap-0 md:border-y md:border-line lg:grid-cols-5" aria-label="Key numbers" aria-busy={summary.loading}>
         {summary.error ? (
           <div className="col-span-full">
             <ErrorState error={summary.error} onRetry={summary.reload} title="Couldn't load the numbers" />
           </div>
         ) : !s ? (
           Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="px-4 py-4">
-              <Skeleton className="h-16" />
+            <div key={i} className={cx(i === 4 && "col-span-2 md:col-span-1", "md:px-4 md:py-4")}>
+              <Skeleton className="h-[62px] md:h-16" />
             </div>
           ))
         ) : (
@@ -217,15 +314,16 @@ export default function Dashboard() {
             <Kpi label="New this week" value={s.new_this_week} sub={f.status === "credible" ? "credible or better" : "in view"} />
             <Kpi label="Resolved" value={s.resolved_events} sub={'3 "Fixed now" votes each'} />
             <Kpi label="Active hotspots" value={s.active_hotspots} sub="last 30 days" />
-            <Kpi label="Top category" value={s.top_category?.name_en || "—"} sub={s.top_category ? `${s.top_category.share_display}% of reports` : "no reports yet"} />
+            <Kpi wide label="Top category" value={s.top_category?.name_en || "—"} sub={s.top_category ? `${s.top_category.share_display}% of reports` : "no reports yet"} />
           </>
         )}
       </section>
 
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="contents md:mt-6 md:grid md:grid-cols-[minmax(0,1fr)] md:gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* Map card */}
-        <section className="overflow-hidden rounded-2xl border border-line/80 bg-surface">
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-line/70 px-4 py-3">
+        <section className="order-1 overflow-hidden rounded-2xl border border-line/80 bg-surface md:order-none">
+          {/* Desktop/tablet toolbar. Phones use the floating controls on the map instead (MapPhoneControls). */}
+          <div className="hidden items-center border-b border-line/70 md:flex md:flex-wrap md:gap-2.5 md:px-4 md:py-3">
             {mode === "2d" ? (
               <>
                 <LayerChip on={layers.markers} onClick={() => setLayers({ ...layers, markers: !layers.markers })}>
@@ -244,7 +342,7 @@ export default function Dashboard() {
               </>
             ) : (
               <p className="min-h-10 content-center">
-                <b className="display">Credible reports, {periodLabel}</b> <span className="text-sm text-primary">{catName || `All ${cats.data?.length || 7} categories`} · {ward ? ward.name_en : "All pilot wards"}</span>
+                <b className="display">Credible reports, {periodLabel}</b> <span className="text-sm text-primary">{catName || `All ${cats.data?.length || 7} categories`} · {ward ? ward.name_en : "All wards"}</span>
               </p>
             )}
             <div className="ml-auto flex items-center gap-2.5">
@@ -259,14 +357,14 @@ export default function Dashboard() {
                 ]}
               />
               {mode === "2d" && (
-                <button onClick={nearMe} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-soft px-4 text-[15px] font-bold hover:brightness-95">
+                <button onClick={nearMe} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-soft px-4 fs-15 font-bold hover:brightness-95">
                   <Icon name="locate" className="size-5" />
                   Near me
                 </button>
               )}
             </div>
           </div>
-          <div className="relative h-[60vh] min-h-[420px]">
+          <div className="relative h-[calc(100dvh-300px)] min-h-[340px] md:h-[60vh] md:min-h-[420px]">
             {no3d && mode === "2d" && (
               <p className="absolute left-4 top-4 z-10 flex max-w-xs items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm shadow-1">
                 <Icon name="info" className="mt-0.5 size-4 shrink-0" /> This device can't show the 3D map. You're seeing the 2D map instead. All numbers and lists still work.
@@ -293,8 +391,17 @@ export default function Dashboard() {
               />
             </Suspense>
             <MapControls mode={mode} api={ctl} />
+            <MapPhoneControls
+              mode={mode}
+              setMode={(m) => (m === "3d" && no3d ? null : setMode(m))}
+              layers={layers}
+              setLayers={setLayers}
+              weight={weight}
+              setWeight={setWeight}
+              onNearMe={nearMe}
+            />
             {liveTag && (
-              <span className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-inverse px-3 py-1.5 text-[13px] font-bold text-on-inverse shadow-2">
+              <span className="absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-inverse px-3 py-1.5 fs-13 font-bold text-on-inverse shadow-2">
                 <span className="relative size-2.5">
                   <span className="cp-ripple absolute inset-0 rounded-full bg-line" />
                   <span className="absolute inset-0 rounded-full bg-line" />
@@ -310,7 +417,7 @@ export default function Dashboard() {
                 <Icon name={playing ? "pause" : "play"} className="size-5" />
               </button>
               <label className="min-w-48 flex-1">
-                <span className="block text-[15px] font-bold">Time-lapse, week by week</span>
+                <span className="block fs-15 font-bold">Time-lapse, week by week</span>
                 <input
                   type="range"
                   min={range.start}
@@ -330,11 +437,11 @@ export default function Dashboard() {
         </section>
 
         {/* Side column */}
-        <aside className="space-y-8">
+        <aside className="order-3 mt-8 space-y-8 md:order-none md:mt-0">
           <section>
             <SideHead>Top hotspots</SideHead>
             {hotspots.loading && <Skeleton className="mt-3 h-40" />}
-            {hotspots.data && hs.length === 0 && <p className="mt-3 text-[15px] text-ink/80">No hotspots: a hotspot needs 3 credible reports from at least 2 people close together.</p>}
+            {hotspots.data && hs.length === 0 && <p className="mt-3 fs-15 text-ink/80">No hotspots: a hotspot needs 3 credible reports from at least 2 people close together.</p>}
             <ol className="mt-1">
               {hs.map((h, i) => (
                 <li key={h.id} className="flex items-center gap-3 border-b border-line/70 py-3">
@@ -358,10 +465,10 @@ export default function Dashboard() {
           </section>
           <section>
             <SideHead>Emerging issues</SideHead>
-            {alerts.data && alerts.data.length === 0 && <p className="mt-3 text-[15px] text-ink/80">No unusual rise in any ward in the last 14 days.</p>}
+            {alerts.data && alerts.data.length === 0 && <p className="mt-3 fs-15 text-ink/80">No unusual rise in any ward in the last 14 days.</p>}
             <div className="mt-3 space-y-2">
               {(alerts.data || []).slice(0, 2).map((a) => (
-                <p key={a.id} className="flex gap-2.5 rounded-r-xl border-l-4 border-warn bg-warn-soft px-3.5 py-3 text-[15px] leading-relaxed">
+                <p key={a.id} className="flex gap-2.5 rounded-r-xl border-l-4 border-warn bg-warn-soft px-3.5 py-3 fs-15 leading-relaxed">
                   <Icon name="trend" className="mt-1 size-4 shrink-0 text-warn" />
                   <span>
                     Unusual rise in <b>{a.category.name_en}</b> reports in {a.ward.name_en} on {fmtShort(a.test_date)}: <b className="num">{a.observed}</b> against about <b className="num">{a.expected ?? "—"}</b> a day.
@@ -373,9 +480,10 @@ export default function Dashboard() {
           </section>
           <section>
             <SideHead>By category</SideHead>
-            <div className="mt-3">{s ? catRows.length ? <HBars rows={catRows} /> : <p className="text-[15px] text-ink/80">No reports in view.</p> : <Skeleton className="h-36" />}</div>
+            <div className="mt-3">{s ? catRows.length ? <HBars rows={catRows} /> : <p className="fs-15 text-ink/80">No reports in view.</p> : <Skeleton className="h-36" />}</div>
           </section>
         </aside>
+      </div>
       </div>
 
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-2">
@@ -385,23 +493,23 @@ export default function Dashboard() {
         </section>
         <section>
           <SideHead>Ward comparison</SideHead>
-          {s && s.wards.length === 0 && <p className="mt-3 text-[15px] text-ink/80">No credible reports in this window yet.</p>}
+          {s && s.wards.length === 0 && <p className="mt-3 fs-15 text-ink/80">No credible reports in this window yet.</p>}
           {s && s.wards.length > 0 && (
-            <table className="mt-3 w-full text-[15px]">
+            <table className="mt-3 w-full fs-15">
               <thead>
                 <tr className="border-b border-line text-left text-sm text-primary">
-                  <th className="py-2 font-bold">Ward</th>
-                  <th className="py-2 font-bold">Credible reports</th>
-                  <th className="py-2 font-bold">Resolved</th>
+                  <th className="py-2 pr-3 font-bold">Ward</th>
+                  <th className="py-2 pr-3 font-bold">Credible reports</th>
+                  <th className="py-2 pr-3 font-bold">Resolved</th>
                   <th className="py-2 font-bold">Top category</th>
                 </tr>
               </thead>
               <tbody>
                 {s.wards.map((w) => (
                   <tr key={w.ward.id} className="border-b border-line/60">
-                    <td className="py-2.5">{w.ward.name_en}</td>
-                    <td className="num py-2.5 font-bold">{w.credible}</td>
-                    <td className="num py-2.5">{w.resolved_share_display}%</td>
+                    <td className="py-2.5 pr-3">{w.ward.name_en}</td>
+                    <td className="num py-2.5 pr-3 font-bold">{w.credible}</td>
+                    <td className="num py-2.5 pr-3">{w.resolved_share_display}%</td>
                     <td className="py-2.5">{w.top_category}</td>
                   </tr>
                 ))}

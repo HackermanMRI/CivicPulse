@@ -48,7 +48,7 @@ export function CardList({ items, setItems, onPin }) {
   }, []);
   return (
     <>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
         {items.map((r, i) =>
           // The first 6 cards of each page stagger in (40 ms apart, motion tokens), as before. The rest don't animate on mount; they
           // rise in as they scroll into view (CSS scroll-driven, where supported) and, while off screen, skip
@@ -71,8 +71,8 @@ export function CardList({ items, setItems, onPin }) {
 
 function PinnedBar({ count }) {
   return (
-    <Link to="/gg/pinned" className="press mb-5 flex min-h-12 items-center gap-2.5 rounded-2xl border border-hair bg-surface px-4 font-bold shadow-1 hover:bg-soft/30">
-      <span className="grid size-8 place-items-center rounded-xl bg-primary/12 text-primary">
+    <Link to="/gg/pinned" className="press mb-4 flex min-h-11 items-center gap-2.5 rounded-2xl border border-hair bg-surface px-3.5 font-bold shadow-1 hover:bg-soft/30 md:mb-5 md:min-h-12 md:px-4">
+      <span className="grid size-7 place-items-center rounded-lg bg-primary/12 text-primary md:size-8 md:rounded-xl">
         <Icon name="pinFilled" className="size-[18px]" />
       </span>
       <span className="flex-1">Pinned Reports</span>
@@ -93,19 +93,19 @@ function AreaPulse({ wards, names }) {
   const title = names.length === 1 ? names[0] : names.length > 1 ? `Your ${names.length} areas` : "Your area";
   const path = "M0 22 H70 L80 22 L88 6 L98 34 L106 14 L114 22 H170 L178 22 L184 12 L192 30 L198 22 H260";
   return (
-    <section className="mb-4 mt-1">
+    <section className="mb-3 md:mb-4 md:mt-1">
       <div className="flex items-center gap-3">
-        <svg viewBox="0 0 260 40" preserveAspectRatio="none" className="cp-pulse-line h-9 flex-1 text-primary" aria-hidden>
+        <svg viewBox="0 0 260 40" preserveAspectRatio="none" className="cp-pulse-line h-7 flex-1 text-primary md:h-9" aria-hidden>
           <path d={path} pathLength="1" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           <path className="blip" d={path} pathLength="1" fill="none" stroke="var(--glow)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="inline-flex items-center gap-2 text-[14px] font-extrabold">
+        <span className="inline-flex items-center gap-2 fs-14 font-extrabold">
           <span className="cp-live-dot" aria-hidden />
           Live
         </span>
       </div>
-      <h1 className="wide mt-1 text-[32px] leading-[1.02]">{title}</h1>
-      <p className="num mt-1.5 text-[15px] text-muted">
+      <h1 className="wide mt-0.5 fsd-32 leading-[1.02] md:mt-1">{title}</h1>
+      <p className="num mt-1 fs-15 text-muted md:mt-1.5">
         {week.data ? (
           <>
             <b className="text-ink">{week.data.reports}</b> report{week.data.reports === 1 ? "" : "s"} this week
@@ -132,8 +132,8 @@ function HotspotRail({ wards }) {
   const mine = (hs.data || []).filter((h) => h.ward && wards.includes(h.ward.id)).slice(0, 8);
   if (!mine.length) return null;
   return (
-    <section className="mb-5" aria-label="Hotspots in your areas">
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+    <section className="mb-4 md:mb-5" aria-label="Hotspots in your areas">
+      <div className="-mx-3.5 flex snap-x snap-mandatory scroll-px-3.5 gap-2.5 overflow-x-auto px-3.5 pb-1 [scrollbar-width:none] md:-mx-4 md:scroll-px-4 md:gap-3 md:px-4">
         {mine.map((h, i) => (
           <m.button
             key={h.id}
@@ -143,20 +143,20 @@ function HotspotRail({ wards }) {
             animate={{ opacity: 1, x: 0 }}
             transition={stagger(i, 0.1)}
             className={cx(
-              "press flex w-[158px] shrink-0 snap-start flex-col rounded-[20px] p-3.5 text-left",
+              "press flex w-[140px] shrink-0 snap-start flex-col rounded-[18px] p-3 text-left md:w-[158px] md:rounded-[20px] md:p-3.5",
               i === 0 ? "bg-gradient-to-br from-cat to-[color-mix(in_srgb,var(--cat)_55%,black)] text-white shadow-[0_14px_28px_-14px_var(--cat)]" : "border border-hair bg-surface shadow-1",
             )}
           >
             <span className="flex items-center justify-between">
-              <span className="num text-[28px] font-extrabold leading-none">{h.n_reports}</span>
-              <span className={cx("grid size-8 place-items-center rounded-xl", i === 0 ? "bg-white/20" : "bg-cat/12 text-cat-text")}>
+              <span className="num fsd-28 font-extrabold leading-none">{h.n_reports}</span>
+              <span className={cx("grid size-7 place-items-center rounded-lg md:size-8 md:rounded-xl", i === 0 ? "bg-white/20" : "bg-cat/12 text-cat-text")}>
                 <Icon name={categoryIcon(h.category.code)} className="size-[18px]" strokeWidth={2.4} />
               </span>
             </span>
-            <span className="mt-2 text-[14px] font-bold leading-snug">
+            <span className="mt-1.5 fs-14 font-bold leading-snug md:mt-2">
               {h.category.name_en} hotspot
             </span>
-            <span className={cx("mt-1 text-[12.5px]", i === 0 ? "text-white/85" : "text-muted")}>
+            <span className={cx("mt-1 fs-12.5", i === 0 ? "text-white/85" : "text-muted")}>
               {h.ward.name_en} · {h.n_users} people
             </span>
           </m.button>
@@ -176,7 +176,7 @@ function LivePill({ count, onShow }) {
           animate={{ opacity: 1, y: 0, scale: 1, transition: pop }}
           exit={{ opacity: 0, y: -10, transition: exit() }}
           onClick={onShow}
-          className="glass fixed left-1/2 top-[calc(76px+env(safe-area-inset-top))] z-40 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full px-4 text-[14px] font-bold md:top-24"
+          className="glass fixed left-1/2 top-[calc(76px+env(safe-area-inset-top))] z-40 flex h-10 -translate-x-1/2 items-center gap-2 rounded-full px-4 fs-14 font-bold md:top-24"
         >
           <span className="cp-live-dot" aria-hidden />
           {count} new report{count === 1 ? "" : "s"} · tap to see
@@ -334,7 +334,7 @@ export function Feed() {
         <PinnedBar count={pinnedCount} />
         {state.error && items.length === 0 && <ErrorState error={state.error} onRetry={() => load(true)} title="Couldn't load the feed" note="Your pinned reports are still saved." />}
         {!state.error && state.loading && items.length === 0 && (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
             <CardSkeleton />
             <CardSkeleton />
           </div>
@@ -387,7 +387,7 @@ export function Pinned() {
         <button onClick={() => navigate("/gg/feed")} className="press -ml-2 grid size-11 place-items-center rounded-full hover:bg-soft/50" aria-label="Back to the feed">
           <Icon name="chevronLeft" className="size-6" strokeWidth={2.4} />
         </button>
-        <h1 className="display text-[28px]">Pinned Reports</h1>
+        <h1 className="display fsd-28">Pinned Reports</h1>
       </div>
       {loading && <CardSkeleton />}
       {error && <ErrorState error={error} onRetry={reload} />}
@@ -407,7 +407,7 @@ const STEPS = ["Category", "Location", "Photo", "Photo and text", "Review"];
 
 function Chip({ icon, children }) {
   return (
-    <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-hair bg-surface px-3.5 text-[14px] font-bold shadow-1">
+    <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-hair bg-surface px-3.5 fs-14 font-bold shadow-1">
       {icon && <Icon name={icon} className="size-4" />}
       {children}
     </span>
@@ -417,7 +417,7 @@ function Chip({ icon, children }) {
 function SectionCard({ title, children, className }) {
   return (
     <section className={cx("rounded-2xl border border-hair bg-surface p-4 shadow-1", className)}>
-      {title && <h2 className="display mb-1.5 text-[17px]">{title}</h2>}
+      {title && <h2 className="display mb-1.5 fs-17">{title}</h2>}
       {children}
     </section>
   );
@@ -433,7 +433,7 @@ export function ReportForm() {
   const [shot, setShot] = useState(null);
   const [retakeOf, setRetakeOf] = useState(null);
   const [pos, setPos] = useState(null);
-  const [ward, setWard] = useState(undefined); // undefined = not looked up yet, null = outside the pilot area
+  const [ward, setWard] = useState(undefined); // undefined = not looked up yet, null = outside the service area
   const [posError, setPosError] = useState(null);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -482,7 +482,7 @@ export function ReportForm() {
     return (
       <Shell module="gg" title="Report">
         <StateBlock icon="shield" title="Admin accounts cannot report">
-          Use a citizen account to post reports (W5).
+          Use a citizen account to post reports.
         </StateBlock>
       </Shell>
     );
@@ -494,10 +494,10 @@ export function ReportForm() {
           <m.span className="cp-pulse relative grid size-28 place-items-center rounded-full bg-primary text-on-primary shadow-[0_18px_40px_-12px_var(--primary)]" initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={pop}>
             <Icon name="mapPin" className="size-12" />
           </m.span>
-          <m.h1 className="wide text-[30px]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...enter(), delay: 0.15 }}>
+          <m.h1 className="wide fsd-30" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...enter(), delay: 0.15 }}>
             Report sent
           </m.h1>
-          <p className="max-w-sm text-[17px] leading-relaxed">We are checking it now. People in this ward are told about it, and you get a notification when its status changes.</p>
+          <p className="max-w-sm fs-17 leading-relaxed">We are checking it now. People in this ward are told about it, and you get a notification when its status changes.</p>
           <div className="flex w-full max-w-sm flex-col gap-3">
             <Button onClick={() => navigate("/gg/feed")}>Go to the feed</Button>
             <Button kind="outline" onClick={() => navigate("/gg/profile")}>
@@ -509,7 +509,7 @@ export function ReportForm() {
     );
 
   const gpsChip = pos ? `GPS ± ${Math.round(pos.accuracy)} m` : null;
-  const wardName = ward === undefined ? "Finding your ward…" : ward ? ward.name_en : "Outside the pilot area";
+  const wardName = ward === undefined ? "Finding your ward…" : ward ? ward.name_en : "Outside our service area";
   const close = () => navigate("/gg/feed");
 
   return (
@@ -564,7 +564,7 @@ export function ReportForm() {
       {step === 2 && (
         <div className="mt-5 space-y-4">
           <SectionCard title="Where is the problem?">
-            <p className="text-[15px] text-ink/85">Stand near the problem. Your exact spot is used to check the report and to find your ward; others see only the ward.</p>
+            <p className="fs-15 text-ink/85">Stand near the problem. Your exact spot is used to check the report and to find your ward; others see only the ward.</p>
             <div className="tint mt-4 flex items-center gap-3 rounded-xl px-4 py-3">
               <Icon name="locate" className={cx("size-6 text-primary", locating && "animate-pulse")} />
               <div className="min-w-0 flex-1">
@@ -603,7 +603,7 @@ export function ReportForm() {
       {step === 3 && (
         <div className="mt-5 space-y-3">
           <SectionCard title="Photo of the problem">
-            <p className="mb-3 text-[15px] text-ink/85">Take a new photo in the app. Photos from the gallery are not allowed, so every report is fresh.</p>
+            <p className="mb-3 fs-15 text-ink/85">Take a new photo in the app. Photos from the gallery are not allowed, so every report is fresh.</p>
             <Camera
               purpose="report"
               retakeOf={retakeOf}
@@ -627,10 +627,10 @@ export function ReportForm() {
           }}
         >
           <SectionCard title="Photo of the problem">
-            <p className="text-[15px] text-ink/85">Take a clear photo of the problem. You can retake it before you post.</p>
+            <p className="fs-15 text-ink/85">Take a clear photo of the problem. You can retake it before you post.</p>
             <div className="relative mt-3 aspect-[4/3] overflow-hidden rounded-xl bg-soft">
               <img src={shot.url} alt="Captured photo" className="size-full object-cover" />
-              <span className="num absolute bottom-3 left-3 rounded-full bg-black/70 px-3 py-1 text-[13px] font-bold text-white">Taken {fmtTime(shot.taken_at)}</span>
+              <span className="num absolute bottom-3 left-3 rounded-full bg-black/70 px-3 py-1 fs-13 font-bold text-white">Taken {fmtTime(shot.taken_at)}</span>
             </div>
             <Button
               type="button"
@@ -684,10 +684,10 @@ export function ReportForm() {
               <div className="min-w-0 space-y-1">
                 <p className="font-bold">{category.name_en}</p>
                 <p className="text-sm text-primary">{wardName}</p>
-                <p className="line-clamp-4 text-[15px]">{description}</p>
+                <p className="line-clamp-4 fs-15">{description}</p>
               </div>
             </div>
-            <ul className="mt-4 space-y-2 text-[15px]">
+            <ul className="mt-4 space-y-2 fs-15">
               <li className="flex gap-2">
                 <Icon name="lock" className="mt-0.5 size-4 shrink-0" />
                 The report cannot be edited after you post it.

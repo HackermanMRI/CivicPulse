@@ -156,7 +156,11 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
     if (!m || !feats.length) return;
     const b = new maplibregl.LngLatBounds();
     feats.forEach((f) => b.extend(f.geometry.coordinates));
-    m.fitBounds(b, { padding: 60, maxZoom: 14.5, duration: animate && !reduceMotion() ? 500 : 0 });
+    // On phones the map's own buttons float over its top-left corner and the legend over the bottom, so the
+    // reports are fitted inside a box that keeps clear of them.
+    const phone = window.matchMedia?.("(max-width: 767px)").matches;
+    const padding = phone ? { top: 84, bottom: 72, left: 40, right: 72 } : 60;
+    m.fitBounds(b, { padding, maxZoom: 14.5, duration: animate && !reduceMotion() ? 500 : 0 });
   }
 
  
@@ -390,7 +394,7 @@ const MapView = forwardRef(function MapView({ points, grid, hotspots, mode, laye
       <div ref={box} className="size-full" role="region" aria-label="Map of reports" />
       {tip && mode === "3d" && (
         <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[120%] rounded-xl bg-inverse px-4 py-3 text-on-inverse shadow-3" style={{ left: tip.x, top: tip.y }}>
-          <p className="num text-[17px] font-extrabold">{tip.count} credible reports</p>
+          <p className="num fs-17 font-extrabold">{tip.count} credible reports</p>
           <p className="text-sm text-on-inverse/85">{gridLabel || "One 250 m square"}</p>
         </div>
       )}

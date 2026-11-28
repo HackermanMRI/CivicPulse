@@ -1,5 +1,32 @@
 @import "tailwindcss";
 
+/* Type scale (28 Nov 2026). Font sizes are written as fs-<px> (text) and fsd-<px> (titles, 24 px and up). On desktop
+   they are exactly that many pixels. On phones text is 88% and titles 70%, matching social apps (Instagram and
+   LinkedIn body 14 px), so more fits on one screen. Text never goes under 12 px; inputs stay at 16 px
+   (below that iPhones zoom the page); tap targets are not affected (they use spacing, not font size). */
+@utility fs-* {
+  font-size: max(12px, calc(--value(number) * 1px * var(--fs, 1)));
+}
+@utility fsd-* {
+  font-size: calc(--value(number) * 1px * var(--fsd, 1));
+}
+@media (max-width: 767px) {
+  :root {
+    --fs: 0.88;
+    --fsd: 0.7;
+    /* Tailwind's named sizes on phones: base 16 -> 14, sm 14 -> 12.5, lg 18 -> 15, xl 20 -> 17, 2xl 24 -> 19. */
+    --text-base: 0.875rem;
+    --text-sm: 0.78125rem;
+    --text-lg: 0.9375rem;
+    --text-xl: 1.0625rem;
+    --text-2xl: 1.1875rem;
+    --text-3xl: 1.375rem;
+    /* Tighter line spacing on phones: paragraphs 1.5 instead of 1.625. */
+    --leading-relaxed: 1.5;
+    --leading-loose: 1.65;
+  }
+}
+
 /* Anek Bangla, self-hosted (OFL, see /fonts/OFL.txt). Two subsets: the browser fetches Bengali only when needed. */
 @font-face {
   font-family: "Anek Bangla";
@@ -213,6 +240,17 @@
     font-size: 16px;
     line-height: 1.5;
     transition: background-color 220ms var(--ease-enter), color 220ms var(--ease-enter);
+  }
+  @media (max-width: 767px) {
+    body {
+      font-size: 14px;
+      line-height: 1.42;
+    }
+    /* Text fields stay at 16 px on phones: below that, iPhone Safari zooms the page when you tap one.
+       Big title-size fields (fsd-*, e.g. the price entry) are larger than 16 px already and keep their size. */
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not([class*="fsd-"]) {
+      font-size: 16px !important;
+    }
   }
   * {
     -webkit-tap-highlight-color: transparent;

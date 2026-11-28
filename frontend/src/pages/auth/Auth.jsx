@@ -52,10 +52,10 @@ export function toE164(raw) {
 function PhoneInput({ id, value, onChange, disabled, invalid }) {
   return (
     <div className={cx("flex min-h-[52px] overflow-hidden rounded-lg border-[1.5px] bg-surface focus-within:border-ink focus-within:ring-1 focus-within:ring-ink", invalid ? "border-err" : "border-line")}>
-      <span className="grid place-items-center border-r-[1.5px] border-line bg-soft/40 px-3.5 text-[17px] font-bold">+880</span>
+      <span className="grid place-items-center border-r-[1.5px] border-line bg-soft/40 px-3.5 fs-17 font-bold">+880</span>
       <input
         id={id}
-        className="min-w-0 flex-1 bg-transparent px-3.5 text-[17px] placeholder:text-ink/45 focus:outline-none disabled:text-ink/55"
+        className="min-w-0 flex-1 bg-transparent px-3.5 fs-17 placeholder:text-ink/45 focus:outline-none disabled:text-ink/55"
         inputMode="tel"
         autoComplete="tel-national"
         placeholder="1XXXXXXXXX"
@@ -76,7 +76,7 @@ function PasswordInput({ id, value, onChange, autoComplete, placeholder, minLeng
       <input
         id={id}
         type={show ? "text" : "password"}
-        className={cx(inputBase, "min-h-[52px] py-2.5 pl-3.5 pr-12 text-[17px]")}
+        className={cx(inputBase, "min-h-[52px] py-2.5 pl-3.5 pr-12 fs-17")}
         autoComplete={autoComplete}
         placeholder={placeholder}
         minLength={minLength}
@@ -107,8 +107,8 @@ function DemoCode({ code }) {
   if (!code) return null;
   return (
     <div className="rounded-xl border-[1.5px] border-dashed border-primary/70 px-4 py-3">
-      <p className="text-[13px] font-bold">Demo mode only</p>
-      <p className="mt-0.5 text-[15px] leading-relaxed">
+      <p className="fs-13 font-bold">Demo mode only</p>
+      <p className="mt-0.5 fs-15 leading-relaxed">
         Your code is <b className="num tracking-[0.2em]">{code}</b>. Real SMS is turned off for the defence.
       </p>
     </div>
@@ -176,7 +176,7 @@ function FlowHeader({ onBack }) {
       )}
       <span className="flex items-center gap-2.5">
         <Logo size="sm" />
-        <span className="display text-[17px]">CityPulse</span>
+        <span className="display fs-17">CityPulse</span>
       </span>
     </div>
   );
@@ -192,8 +192,8 @@ function StepTitle({ step, total, what, title, children }) {
         </b>{" "}
         {what}
       </p>
-      <h1 className="display mt-5 text-[28px] leading-[34px]">{title}</h1>
-      {children && <p className="mt-3 text-[17px] leading-relaxed">{children}</p>}
+      <h1 className="display mt-5 fsd-28 leading-[34px]">{title}</h1>
+      {children && <p className="mt-3 fs-17 leading-relaxed">{children}</p>}
     </div>
   );
 }
@@ -246,10 +246,10 @@ export function Login() {
           <m.span className="cp-pulse relative rounded-[18px]" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={pop}>
             <Logo size="lg" className="shadow-[0_18px_40px_-14px_var(--primary)]" />
           </m.span>
-          <m.h1 className="wide mt-5 text-[36px] leading-10" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...enter(0.32), delay: 0.12 }}>
+          <m.h1 className="wide mt-5 fsd-36 leading-10" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...enter(0.32), delay: 0.12 }}>
             CityPulse
           </m.h1>
-          <m.p className="mt-3 text-[17px] leading-relaxed text-primary" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ ...enter(0.32), delay: 0.22 }}>
+          <m.p className="mt-3 fs-17 leading-relaxed text-primary" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ ...enter(0.32), delay: 0.22 }}>
             Report civic problems and market prices. See what the evidence says.
           </m.p>
         </div>
@@ -375,7 +375,7 @@ function CodeStep({ phone, purpose, sent, onResent, onTicket, onChangeNumber, st
       <Field label="6-digit code" id="otp" className="mt-5" error={error}>
         <CodeBoxes id="otp" value={code} onChange={setCode} invalid={Boolean(error)} />
       </Field>
-      <div className="mt-4 flex items-center justify-between gap-3 text-[15px]">
+      <div className="mt-4 flex items-center justify-between gap-3 fs-15">
         {left > 0 ? (
           <span className="num text-ink/80">
             Send a new code in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
@@ -402,7 +402,7 @@ function CodeStep({ phone, purpose, sent, onResent, onTicket, onChangeNumber, st
 const CONSENTS = [
   ["location", "Location", "Required", "Needed to post a report and to vote on the spot. We save your ward, never your home address."],
   ["camera", "Camera", "Required", "Photos are taken inside the app. You can retake one before you post."],
-  ["research_use", "Research use", "Required for the pilot", "Your reports, votes and photos may be used without your name in our university study. Deleting your account removes your name."],
+  ["research_use", "Research use", "Required", "Your reports, votes and photos may be used without your name in our university study. Deleting your account removes your name."],
 ];
 
 export function Signup() {
@@ -521,15 +521,15 @@ export function Signup() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[17px] font-bold">{title}</span>
-                    <span className="rounded-full bg-soft/70 px-2.5 py-0.5 text-[13px] font-bold">{tag}</span>
+                    <span className="fs-17 font-bold">{title}</span>
+                    <span className="rounded-full bg-soft/70 px-2.5 py-0.5 fs-13 font-bold">{tag}</span>
                   </span>
-                  <span className="mt-1 block text-[15px] leading-relaxed text-ink/85">{text}</span>
+                  <span className="mt-1 block fs-15 leading-relaxed text-ink/85">{text}</span>
                 </span>
               </label>
             ))}
           </div>
-          <p className="mt-4 flex items-start gap-2 text-[15px] leading-relaxed">
+          <p className="mt-4 flex items-start gap-2 fs-15 leading-relaxed">
             <Icon name="info" className="mt-0.5 size-4 shrink-0" />
             Tick all three to continue. Consent version 1.0, 11 Oct 2026.
           </p>
@@ -665,8 +665,8 @@ export function ModulePicker() {
         <Logo />
         <span className="display text-lg">CityPulse</span>
       </div>
-      <h1 className="display mt-8 text-[28px] leading-[34px]">Where do you want to start?</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-primary">We will open this one every time you log in. You can switch any time with the button at the top right.</p>
+      <h1 className="display mt-8 fsd-28 leading-[34px]">Where do you want to start?</h1>
+      <p className="mt-2 fs-15 leading-relaxed text-primary">We will open this one every time you log in. You can switch any time with the button at the top right.</p>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5">
         {cards.map(([mod, value, icon, title, text, cta]) => (
           <m.button
@@ -683,8 +683,8 @@ export function ModulePicker() {
             <span className="grid size-14 place-items-center rounded-2xl bg-on-primary/95 text-primary">
               <Icon name={icon} className="size-7" />
             </span>
-            <span className="display mt-5 block text-[26px]">{title}</span>
-            <span className="mt-3 block text-[17px] leading-relaxed text-on-primary/95">{text}</span>
+            <span className="display mt-5 block fsd-26">{title}</span>
+            <span className="mt-3 block fs-17 leading-relaxed text-on-primary/95">{text}</span>
             <span className="mt-5 flex items-center gap-2 font-bold text-soft">
               {cta}
               <Icon name="arrowRight" className="size-5 transition-transform duration-150 group-hover:translate-x-0.5" />

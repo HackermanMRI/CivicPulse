@@ -39,7 +39,7 @@ function Cover() {
 
 function Detail({ icon, children }) {
   return (
-    <li className="flex min-w-0 items-center gap-2 text-[15px] text-muted">
+    <li className="flex min-w-0 items-center gap-2 fs-15 text-muted">
       <Icon name={icon} className="size-[18px] shrink-0" />
       <span className="min-w-0 truncate">{children}</span>
     </li>
@@ -54,7 +54,7 @@ export function InterestChips({ codes, categories, className }) {
     <ul className={cx("flex flex-wrap gap-2", className)} aria-label="Interests">
       {items.map((c, i) => (
         <m.li key={c.code} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...pop, delay: 0.15 + i * 0.04 }}>
-          <span style={catStyle(c.code === "prices" ? null : c.code)} className={cx("inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13.5px] font-bold", c.code === "prices" ? "bg-primary/12 text-primary" : "bg-cat/12 text-cat-text")}>
+          <span style={catStyle(c.code === "prices" ? null : c.code)} className={cx("inline-flex h-8 items-center gap-1.5 rounded-full px-3 fs-13.5 font-bold", c.code === "prices" ? "bg-primary/12 text-primary" : "bg-cat/12 text-cat-text")}>
             <Icon name={c.code === "prices" ? "tag" : categoryIcon(c.code)} className="size-4" strokeWidth={2.3} />
             {c.name_en}
           </span>
@@ -68,13 +68,13 @@ export function InterestChips({ codes, categories, className }) {
 function ReputationRow({ rep, onHow }) {
   return (
     <div className="mt-4 flex items-center gap-4 rounded-3xl border border-hair bg-surface p-4 shadow-1">
-      <ScoreRing value={rep.display} color="#2a6fd6" size={84} stroke={9} textClass="text-[26px] text-st-high" delay={0.15} />
+      <ScoreRing value={rep.display} color="#2a6fd6" size={84} stroke={9} textClass="fsd-26 text-st-high" delay={0.15} />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-extrabold">Reputation</p>
+        <p className="fs-15 font-extrabold">Reputation</p>
         <p className="num text-sm text-muted">
           Uncertainty <b className="text-ink">{rep.uncertainty_display}</b>
         </p>
-        <p className="mt-1 text-[13px] leading-snug text-muted">Rises when reports end up credible and on-the-spot checks match the result.</p>
+        <p className="mt-1 fs-13 leading-snug text-muted">Rises when reports end up credible and on-the-spot checks match the result.</p>
         {onHow && (
           <button onClick={onHow} className="hit relative mt-0.5 min-h-9 text-sm font-bold text-primary underline underline-offset-4">
             How reputation works
@@ -98,7 +98,7 @@ export function ProfileHeader({ person, own, categories, onEdit, onPhoto, onHowR
             text={initials(person.display_name)}
             src={person.avatar_url}
             alt={`${person.display_name}'s profile photo`}
-            className="size-28 bg-primary text-[32px] font-extrabold text-on-primary shadow-[0_14px_30px_-12px_rgb(0_0_0/0.45)] ring-[5px] ring-bg md:size-32"
+            className="size-28 bg-primary fsd-32 font-extrabold text-on-primary shadow-[0_14px_30px_-12px_rgb(0_0_0/0.45)] ring-[5px] ring-bg md:size-32"
           />
           {own && (
             <button onClick={onPhoto} className="glass press absolute bottom-1 right-0 grid size-11 place-items-center rounded-full text-ink" aria-label={person.avatar_url ? "Change profile photo" : "Add a profile photo"}>
@@ -113,14 +113,14 @@ export function ProfileHeader({ person, own, categories, onEdit, onPhoto, onHowR
         )}
       </div>
       <div className="px-1 pt-3 md:px-3">
-        <h1 className="wide flex flex-wrap items-center gap-2 text-[28px] leading-tight">
+        <h1 className="wide flex flex-wrap items-center gap-2 fsd-28 leading-tight">
           <span className="min-w-0 break-words">{person.display_name}</span>
           {person.is_seed && <DemoBadge />}
         </h1>
         {person.bio ? (
-          <p className="mt-2 whitespace-pre-line text-[16.5px] leading-relaxed">{person.bio}</p>
+          <p className="mt-2 whitespace-pre-line fs-16.5 leading-relaxed">{person.bio}</p>
         ) : own ? (
-          <button onClick={onEdit} className="hit relative mt-2 text-[15px] font-bold text-primary underline-offset-4 hover:underline">
+          <button onClick={onEdit} className="hit relative mt-2 fs-15 font-bold text-primary underline-offset-4 hover:underline">
             + Add a short bio
           </button>
         ) : null}
@@ -186,8 +186,8 @@ export function StatTiles({ stats, extra = [] }) {
       {tiles.map(([n, label, onClick], i) => {
         const body = (
           <>
-            <span className="num block text-[28px] font-extrabold leading-none">{n ?? 0}</span>
-            <span className="mt-1.5 block text-[13.5px] text-muted">{label}</span>
+            <span className="num block fsd-28 font-extrabold leading-none">{n ?? 0}</span>
+            <span className="mt-1.5 block fs-13.5 text-muted">{label}</span>
           </>
         );
         const cls = "rounded-2xl border border-hair bg-surface px-3.5 py-3.5 text-left shadow-1";
@@ -244,14 +244,14 @@ export function Badges({ stats, rep }) {
               >
                 <Icon name={b.done ? b.icon : "lock"} className="size-5" strokeWidth={2.3} />
               </span>
-              <p className={cx("mt-2.5 text-[14.5px] font-extrabold leading-tight", !b.done && "text-muted")}>{b.title}</p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{b.text}</p>
+              <p className={cx("mt-2.5 fs-14.5 font-extrabold leading-tight", !b.done && "text-muted")}>{b.title}</p>
+              <p className="mt-0.5 fs-12.5 leading-snug text-muted">{b.text}</p>
               {!b.done && (
                 <div className="mt-2.5">
                   <span className="block h-1.5 overflow-hidden rounded-full bg-ink/10">
                     <m.span className="block h-full origin-left rounded-full bg-primary" style={{ width: `${(100 * b.v) / b.need}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ ...enter(0.5), delay: 0.3 }} />
                   </span>
-                  <span className="num mt-1 block text-[12px] font-bold text-muted">
+                  <span className="num mt-1 block fs-12 font-bold text-muted">
                     {b.v} / {b.need}
                   </span>
                 </div>
@@ -282,7 +282,7 @@ export function Completeness({ me, onEdit, onPhoto }) {
   return (
     <m.section className="rounded-3xl border border-hair bg-surface p-4 shadow-1" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...enter(), delay: 0.2 }}>
       <div className="flex items-center gap-4">
-        <ScoreRing value={pct} color="var(--primary)" size={60} stroke={7} textClass="text-[15px]" delay={0.25} />
+        <ScoreRing value={pct} color="var(--primary)" size={60} stroke={7} textClass="fs-15" delay={0.25} />
         <div className="min-w-0 flex-1">
           <p className="font-extrabold">Your profile is {pct}% complete</p>
           <p className="text-sm text-muted">Neighbours who check your reports see this profile.</p>
@@ -354,7 +354,7 @@ export function EditProfile({ open, onClose, me, categories, onSaved }) {
     <Dialog open={open} onClose={onClose} title="Edit profile">
       <form onSubmit={save} className="space-y-5 pt-1">
         {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-err-soft px-3.5 py-2.5 text-[15px] font-semibold text-err">
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-err-soft px-3.5 py-2.5 fs-15 font-semibold text-err">
             <Icon name="alert" className="mt-0.5 size-5 shrink-0" />
             {error}
           </p>
@@ -378,7 +378,7 @@ export function EditProfile({ open, onClose, me, categories, onSaved }) {
           <Switch id="pf-mail-public" checked={form.email_public} onChange={set("email_public")} label="Show my email on my profile" sub="Only people who checked one of your reports can see your profile." />
         </div>
         <fieldset>
-          <legend className="text-[15px] font-bold">What do you care about?</legend>
+          <legend className="fs-15 font-bold">What do you care about?</legend>
           <p className="mt-0.5 text-sm text-muted">Shown as chips on your profile.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {[...(categories || []), PRICES_INTEREST].map((c) => {
@@ -391,7 +391,7 @@ export function EditProfile({ open, onClose, me, categories, onSaved }) {
                   onClick={() => toggle(c.code)}
                   style={catStyle(c.code === "prices" ? null : c.code)}
                   className={cx(
-                    "press inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 text-[14px] font-bold transition-colors duration-150",
+                    "press inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 fs-14 font-bold transition-colors duration-150",
                     on ? "border-transparent bg-cat text-white" : "border-line bg-surface text-ink hover:bg-soft/40",
                   )}
                 >
@@ -514,7 +514,7 @@ export function PhotoEditor({ open, onClose, hasPhoto, onSaved }) {
       <input ref={input} type="file" accept="image/*" className="sr-only" onChange={pick} tabIndex={-1} aria-hidden />
       {!img ? (
         <div className="space-y-3 py-2">
-          <p className="text-[15px] text-muted">People who check your reports see it after they vote. It is never used as evidence.</p>
+          <p className="fs-15 text-muted">People who check your reports see it after they vote. It is never used as evidence.</p>
           <Button className="w-full" icon="image" onClick={() => input.current?.click()}>
             Choose a photo
           </Button>
@@ -622,7 +622,7 @@ export function PersonPage() {
       {p && (
         <div className="space-y-6">
           {p.is_me && (
-            <p className="rounded-2xl bg-primary/10 px-4 py-3 text-[15px] font-semibold">
+            <p className="rounded-2xl bg-primary/10 px-4 py-3 fs-15 font-semibold">
               This is how neighbours see your profile.{" "}
               <button className="font-extrabold text-primary underline underline-offset-4" onClick={() => navigate(`/${module}/profile`)}>
                 Edit it
