@@ -1,5 +1,7 @@
-import maplibregl from "maplibre-gl";
+// MapLibre 6 ships as ES modules only (no default export) and needs its worker URL set once when bundled with Vite.
+import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { COLUMN_STEPS, HEAT_STOPS, RAMP_STOPS, rampAt } from "./MapControls.jsx";
@@ -9,6 +11,7 @@ const GG = { ink: "#1c3d3d", primary: "#357575", line: "#86c8c8", soft: "#bee1e1
 const EMPTY = { type: "FeatureCollection", features: [] };
 const CAMERA_3D = { pitch: 50, bearing: -20 };
 let protocolAdded = false;
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 async function tilesAvailable() {
   try {
