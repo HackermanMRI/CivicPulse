@@ -6,7 +6,7 @@ Date: 29 Nov 2026 · Branch: `feat/ui-v2` · Status: waiting for approval
 
 The user finds the profile unrealistic and badly displayed. The cover is a plain gradient with one heartbeat line.
 The interests chips add nothing. Location is muddled: the same Home/Work/Other ward list drives the feed and
-alerts and also appears on the public profile, which is a privacy leak (see "Bug this fixes").
+alerts and also appears on the public profile (see "Earlier decision this reverses").
 
 ## Goals
 
@@ -109,12 +109,12 @@ Generated SVG in `People.jsx` (`Cover`), the same for every profile in a module,
   - the public profile response (`GET /api/people/{id}`) drops `areas` entirely;
   - the owner's own `GET /api/me` still returns `addresses` for the Feed areas page.
 
-## Bug this fixes
+## Earlier decision this reverses
 
-`backend/app/routers/people.py` returns every feed ward and its Home/Work label to anyone allowed to see the
-profile, which contradicts the rule in `models/user.py` ("home/work wards are never public"). Removing `areas`
-from that response fixes it. A test asserts that the public profile never contains `areas`, `addresses` or
-`ward_name`.
+`backend/app/routers/people.py` returned every feed ward and its Home/Work label to anyone allowed to see the
+profile. That was an earlier user decision (the test said "shown (user decision)"), but it contradicted the rule
+in `models/user.py` ("home/work wards are never public"). This design reverses it: feed areas are private, and a
+test asserts that the public profile never contains `areas`, `addresses` or any ward name.
 
 ## Migration 0003
 

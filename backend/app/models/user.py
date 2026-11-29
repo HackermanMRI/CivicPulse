@@ -4,8 +4,8 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy import Boolean, CheckConstraint, Enum, ForeignKey, Integer, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_at, ts, uuid_pk
@@ -30,13 +30,15 @@ class User(Base):
     state: Mapped[str] = mapped_column(USER_STATE, default="active", nullable=False)
     preferred_module: Mapped[str | None] = mapped_column(String(20))    # green_guard | price_patrol
     is_seed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)  # DEMO account
-    # Public profile (UI v2, migration 0002). All optional; shown to others only after they voted on one of this
-    # person's reports. The phone and home/work wards are never public.
+    # Public profile (UI v2, migrations 0002 and 0003). All optional; shown to others only after they voted on one of
+    # this person's reports. The phone and the feed areas (user_addresses) are never public. The profile location is
+    # a district and, optionally, one of its thanas/upazilas from app/data/bd_places.json (services/places.py).
     bio: Mapped[str | None] = mapped_column(String(160))
     occupation: Mapped[str | None] = mapped_column(String(60))
     website: Mapped[str | None] = mapped_column(String(200))
     email_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
-    interests: Mapped[list[str]] = mapped_column(ARRAY(String(40)), default=list, server_default="{}", nullable=False)
+    home_district_id: Mapped[int | None] = mapped_column(SmallInteger)
+    home_place_id: Mapped[int | None] = mapped_column(Integer)
     avatar_path: Mapped[str | None] = mapped_column(Text)            # relative to UPLOAD_DIR, never served directly
     avatar_updated_at: Mapped[datetime | None] = ts()
     name_changed_at: Mapped[datetime | None] = ts()
@@ -47,6 +49,7 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("preferred_module IS NULL OR preferred_module IN ('green_guard','price_patrol')",
                         name="ck_users_module"),
+        CheckConstraint("home_place_id IS NULL OR home_district_id IS NOT NULL", name="ck_users_home_place"),
     )
 
 

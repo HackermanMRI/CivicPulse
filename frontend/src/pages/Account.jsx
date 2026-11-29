@@ -2,7 +2,7 @@
 // (boards: Alerts and notifications, Profile).
 import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { AreaEditor, kindLabel } from "../components/Areas.jsx";
+import { AreaEditor } from "../components/Areas.jsx";
 import { Icon, categoryIcon } from "../components/icons.jsx";
 import { ReportDialog } from "../components/Report.jsx";
 import { Badges, Completeness, EditProfile, PhotoEditor, ProfileHeader, StatTiles } from "./People.jsx";
@@ -300,7 +300,6 @@ export function Profile() {
   const [tab, setTab] = useState("overview");
   const type = module === "pp" ? "price" : "civic";
   const mine = useData(() => api("/api/me/reports", { query: { type, limit: 3 } }), [type], `my-reports:${type}:3`);
-  const cats = useData(() => api("/api/categories"), [], "categories");
   const load = useCallback(() => api("/api/me").then(setMe).catch(setError), []);
   useEffect(() => {
     load();
@@ -337,7 +336,6 @@ export function Profile() {
           <ProfileHeader
             person={me}
             own
-            categories={cats.data}
             onEdit={() => setDialog("edit")}
             onPhoto={() => setDialog("photo")}
             onHowReputation={() => setDialog("rep")}
@@ -398,28 +396,20 @@ export function Profile() {
               {tab === "settings" && (
                 <>
                   <section>
-                    <SectionHead
-                      title="My areas"
-                      action={
-                        <Link to={`${base}/profile/areas`} className="min-h-11 content-center font-bold underline underline-offset-4">
-                          Edit
-                        </Link>
-                      }
-                    />
-                    <p className="mt-2 text-sm text-muted">Your feed and alerts come from these wards. They also show on your profile.</p>
-                    <ul>
-                      {me.addresses.map((a) => (
-                        <li key={a.id} className="border-b border-line/70 py-3.5 fs-17">
-                          <b>{kindLabel(a.kind)}</b>: {a.ward_name_en}
-                        </li>
-                      ))}
-                    </ul>
+                    <SectionHead title="Your feed" />
+                    <div>
+                      <RowLink
+                        title="Feed areas"
+                        sub={`${me.addresses.length} ${me.addresses.length === 1 ? "ward" : "wards"} · your feed and alerts come from these · only you can see them`}
+                        onClick={() => navigate(`${base}/profile/areas`)}
+                      />
+                    </div>
                   </section>
                   <Appearance />
                   <section>
                     <SectionHead title="Account" />
                     <ul>
-                      <RowLink title="Edit profile" sub="Name, bio, what you do, link, email, interests" onClick={() => setDialog("edit")} />
+                      <RowLink title="Edit profile" sub="Name, bio, location, what you do, link, email" onClick={() => setDialog("edit")} />
                       <RowLink title="Profile photo" sub={me.avatar_url ? "Change or remove" : "Add a photo"} onClick={() => setDialog("photo")} />
                       <RowLink title="Permissions" sub="Location, camera, research use" onClick={() => setDialog("perm")} />
                       <RowLink title="Language" sub="English" onClick={() => setDialog("lang")} />
@@ -445,7 +435,7 @@ export function Profile() {
       <Dialog open={dialog === "lang"} onClose={() => setDialog(null)} title="Language">
         <p className="fs-16 leading-relaxed">The app is in English for now. Categories and wards also show their Bangla names. A full Bangla interface is planned.</p>
       </Dialog>
-      {me && <EditProfile open={dialog === "edit"} onClose={() => setDialog(null)} me={me} categories={cats.data} onSaved={refresh} />}
+      {me && <EditProfile open={dialog === "edit"} onClose={() => setDialog(null)} me={me} onSaved={refresh} />}
       <PhotoEditor open={dialog === "photo"} onClose={() => setDialog(null)} hasPhoto={Boolean(me?.avatar_url)} onSaved={refresh} />
     </Shell>
   );
@@ -492,7 +482,8 @@ function BackTitle({ title }) {
   );
 }
 
-// Profile → My areas → Edit (same parts as sign-up step 5; changes save at once).
+// Profile → Feed areas (same parts as sign-up step 5; changes save at once). Private: only the owner ever sees
+// these wards; the public profile shows the separate, optional profile location instead.
 export function EditAreas() {
   const { user, setUser, toast } = useApp();
   const { module } = useModuleRoute();
@@ -507,9 +498,13 @@ export function EditAreas() {
     setUser({ ...user, addresses: list });
   };
   return (
-    <Shell module={module} title="My areas">
-      <BackTitle title="Your areas" />
+    <Shell module={module} title="Feed areas">
+      <BackTitle title="Feed areas" />
       <p className="fs-17 leading-relaxed">Pick wards where you live, work or often go. Your feed and alerts come from these wards.</p>
+      <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-muted">
+        <Icon name="lock" className="size-4 shrink-0" />
+        Only you can see these. Your profile shows the location you set in Edit profile.
+      </p>
       <div className="mt-5">
         {!addresses || !wards.data ? (
           <Skeleton className="h-40 w-full" />

@@ -196,7 +196,6 @@ class ProfileCfg(_Strict):
     # The app shrinks every photo on the phone first (768 px JPEG), so people never meet a size limit. This cap only
     # protects the server from oversized direct API uploads; the pixel limit (uploads.max_pixels) still applies.
     avatar_max_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
-    max_interests: int = Field(default=10, ge=1, le=20)
 
 
 class Category(_Strict):
