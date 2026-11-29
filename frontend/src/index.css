@@ -641,6 +641,278 @@
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
 
+  /* Profile cover (components/ProfileCover.jsx), "Horizon glow" (user's pick, 30 Nov 2026). The base styles are
+     the still frame shown with reduced motion: the heartbeat fully drawn, the rickshaw parked, windows softly lit.
+     Colours: the old cover's shade, built from the module's light-mode primary (--cv-base) so night keeps the same
+     hue, only deeper; the glows use --glow, which already has a light and a dark value. One silhouette colour for the
+     whole city (no multicolour buildings). Animations only move transform, opacity and stroke-dashoffset, and stop
+     while the cover is off screen or the tab is hidden ([data-paused]). */
+  .cp-cover {
+    --cv-base: #17695f;
+    --cv-sky-top: var(--cv-base);
+    --cv-sky-bottom: color-mix(in srgb, var(--cv-base) 55%, #000);
+    --cv-far: color-mix(in srgb, var(--cv-base) 65%, #000);
+    --cv-city: color-mix(in srgb, var(--cv-base) 38%, #000);
+    --cv-window: #ffd98a;
+    --cv-pin: #ff8a65;
+    --cv-corner: 0.5;
+    --cv-horizon: 0.85;
+    background: var(--cv-sky-top);
+  }
+  [data-module="pp"] .cp-cover {
+    --cv-base: #3c6b4a;
+    --cv-pin: #f2b33d;
+  }
+  [data-module="shell"] .cp-cover {
+    --cv-base: #8d5a3a;
+  }
+  :root[data-theme="dark"] .cp-cover {
+    --cv-sky-top: color-mix(in srgb, var(--cv-base) 62%, #000);
+    --cv-sky-bottom: color-mix(in srgb, var(--cv-base) 26%, #000);
+    --cv-far: color-mix(in srgb, var(--cv-base) 38%, #000);
+    --cv-city: color-mix(in srgb, var(--cv-base) 22%, #000);
+    --cv-corner: 0.32;
+    --cv-horizon: 0.55;
+  }
+  .cp-cover-sky-top {
+    stop-color: var(--cv-sky-top);
+  }
+  .cp-cover-sky-bottom {
+    stop-color: var(--cv-sky-bottom);
+  }
+  .cp-cover-corner-core {
+    stop-color: var(--glow);
+    stop-opacity: var(--cv-corner);
+  }
+  .cp-cover-horizon-core {
+    stop-color: var(--glow);
+    stop-opacity: 0.95;
+  }
+  .cp-cover-horizon-mid {
+    stop-color: var(--glow);
+    stop-opacity: 0.35;
+  }
+  .cp-cover-glow-edge {
+    stop-color: var(--glow);
+    stop-opacity: 0;
+  }
+  .cp-cover-horizon {
+    opacity: var(--cv-horizon);
+  }
+  .cp-cover-daylight {
+    fill: #fff;
+    opacity: 0.07;
+  }
+  :root[data-theme="dark"] .cp-cover-daylight {
+    display: none;
+  }
+  .cp-cover-halo-core {
+    stop-color: #eef0e6;
+    stop-opacity: 0.35;
+  }
+  .cp-cover-halo-edge {
+    stop-color: #eef0e6;
+    stop-opacity: 0;
+  }
+  .cp-cover-moon-disc {
+    fill: #eef0e6;
+    opacity: 0.92;
+  }
+  .cp-cover-moon,
+  .cp-cover-stars {
+    display: none;
+  }
+  :root[data-theme="dark"] .cp-cover-moon {
+    display: inline;
+  }
+  :root[data-theme="dark"] .cp-cover-stars {
+    display: inline;
+    fill: #f6f3e4;
+  }
+  .cp-cover-stars circle {
+    opacity: 0.7;
+    animation: cp-cover-twinkle 3.6s ease-in-out infinite;
+  }
+  .cp-cover-far {
+    fill: var(--cv-far);
+    opacity: 0.75;
+    animation: cp-cover-drift 140s linear infinite;
+  }
+  .cp-cover-near {
+    fill: var(--cv-city);
+  }
+  .cp-cover-windows {
+    fill: var(--cv-window);
+  }
+  .cp-cover-win-on {
+    opacity: 0.85;
+  }
+  .cp-cover-win-off {
+    opacity: 0.27;
+  }
+  :root[data-theme="dark"] .cp-cover-win-on {
+    opacity: 0.95;
+  }
+  :root[data-theme="dark"] .cp-cover-win-off {
+    opacity: 0.3;
+  }
+  .cp-cover-win {
+    opacity: 0.35;
+    animation: cp-cover-win 4s ease-in-out infinite;
+  }
+  .cp-cover-street {
+    fill: var(--cv-city);
+  }
+  .cp-cover-lane {
+    stroke: rgb(255 255 255 / 0.22);
+    stroke-width: 1.5;
+    stroke-dasharray: 10 12;
+  }
+  .cp-cover-rickshaw {
+    transform: translateX(560px);
+    animation: cp-cover-ride 22s linear 1.5s infinite;
+  }
+  /* the rickshaw in the module's colours (hood in the accent glow), so it pops without adding a rainbow */
+  .cp-cover-hood {
+    fill: var(--glow);
+  }
+  .cp-cover-seat {
+    fill: color-mix(in srgb, var(--cv-base) 45%, #fff);
+  }
+  .cp-cover-frame {
+    fill: none;
+    stroke: #e8e2d4;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .cp-cover-wheel {
+    fill: none;
+    stroke: #e8e2d4;
+    stroke-width: 1.8;
+  }
+  .cp-cover-beat,
+  .cp-cover-beat-glow {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: cp-cover-beat 4.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+  }
+  .cp-cover-beat {
+    stroke: #fff;
+    stroke-width: 3.2;
+  }
+  .cp-cover-beat-glow {
+    stroke: var(--glow);
+    stroke-width: 10;
+    stroke-opacity: 0.35;
+  }
+  .cp-cover-pin {
+    fill: var(--cv-pin);
+    stroke: #fff;
+    stroke-width: 1.6;
+  }
+  .cp-cover-pin-dot {
+    fill: #fff;
+  }
+  .cp-cover-taka {
+    fill: #3a2a05;
+    font: 800 13px "Anek Bangla", system-ui, sans-serif;
+  }
+  .cp-cover-bob {
+    animation: cp-cover-bob 2.8s ease-in-out infinite;
+  }
+  .cp-cover-ripple {
+    fill: none;
+    stroke: var(--cv-pin);
+    stroke-width: 2;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cp-cover-ripple 2.8s ease-out infinite;
+  }
+  .cp-cover-title {
+    text-shadow: 0 1px 10px rgb(0 0 0 / 0.35);
+  }
+  .cp-cover[data-paused] * {
+    animation-play-state: paused !important;
+  }
+  @keyframes cp-cover-beat {
+    0% {
+      stroke-dashoffset: 1;
+      opacity: 1;
+    }
+    45%,
+    72% {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+    100% {
+      stroke-dashoffset: 0;
+      opacity: 0;
+    }
+  }
+  @keyframes cp-cover-drift {
+    to {
+      transform: translateX(-800px);
+    }
+  }
+  @keyframes cp-cover-ride {
+    from {
+      transform: translateX(-70px);
+    }
+    to {
+      transform: translateX(860px);
+    }
+  }
+  @keyframes cp-cover-win {
+    0%,
+    100% {
+      opacity: 0.3;
+    }
+    45%,
+    60% {
+      opacity: 1;
+    }
+  }
+  @keyframes cp-cover-twinkle {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 0.95;
+    }
+  }
+  @keyframes cp-cover-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes cp-cover-ripple {
+    0% {
+      opacity: 0.9;
+      transform: scale(0.4);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(2.4);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cp-cover * {
+      animation: none !important;
+    }
+  }
+  :root[data-motion="reduce"] .cp-cover * {
+    animation: none !important;
+  }
+
   /* Reduced motion: from the OS, or the in-app switch (data-motion="reduce" on <html>). */
   @media (prefers-reduced-motion: reduce) {
     *,

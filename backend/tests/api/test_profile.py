@@ -22,6 +22,8 @@ def _jpeg_with_gps(size=(900, 600)) -> bytes:
     im.save(out, format="JPEG", exif=exif)
     return out.getvalue()
 
+from app.services import places
+
 
 def _vote(voter, rid):
     r = voter.post(f"/api/reports/{rid}/votes", data={"decision": "confirm", "mode": "far_away"})
@@ -31,17 +33,17 @@ def _vote(voter, rid):
 def test_profile_fields_are_saved_and_cleaned(citizens):
     (a,) = citizens(1)
     me = a.get("/api/me").json()
-    assert me["bio"] is None and me["interests"] == [] and me["avatar_url"] is None and me["email_public"] is False
+    assert me["bio"] is None and me["location"] is None and me["avatar_url"] is None and me["email_public"] is False
+    assert "interests" not in me                                     # the feature is gone (29 Nov 2026)
     r = a.client.patch("/api/me", headers=a.h, json={
         "bio": "  Volunteer in Ward 12.\r\n\r\n\r\nI check drains after rain.  ", "occupation": "  Civil   engineer ",
-        "website": "example.org/me", "interests": ["waterlogging", "prices", "waterlogging"], "email": "a@example.org",
+        "website": "example.org/me", "email": "a@example.org",
         "email_public": True})
     assert r.status_code == 200, r.text
     me = a.get("/api/me").json()
     assert me["bio"] == "Volunteer in Ward 12.\n\nI check drains after rain."
     assert me["occupation"] == "Civil engineer"
     assert me["website"] == "https://example.org/me"            # a scheme is added, only http(s) is kept
-    assert me["interests"] == ["waterlogging", "prices"]          # de-duplicated, order kept
     r = a.client.patch("/api/me", headers=a.h, json={"bio": "", "website": "", "occupation": ""})
     assert r.status_code == 200
     me = a.get("/api/me").json()
@@ -54,8 +56,8 @@ def test_profile_rejects_unsafe_or_invalid_input(citizens):
         {"website": "javascript:alert(1)"}, {"website": "data:text/html,hi"}, {"website": "https://user:pw@example.org"},
         {"website": "https://localhost"}, {"website": "https://exa mple.org"},
         {"bio": "x" * 161}, {"bio": "1\n2\n3\n4\n5"}, {"bio": "hi‮evil"},
-        {"occupation": "line\nbreak"}, {"display_name": "A"}, {"interests": ["not_a_category"]},
-        {"interests": ["garbage"] * 21}, {"unknown_field": 1}, {"avatar_path": "../../etc/passwd"},
+        {"occupation": "line\nbreak"}, {"display_name": "A"}, {"interests": ["garbage"]},
+        {"unknown_field": 1}, {"avatar_path": "../../etc/passwd"}, {"home_district_id": "Dhaka"},
     ]
     for body in bad:
         r = a.client.patch("/api/me", headers=a.h, json=body)
@@ -111,7 +113,9 @@ def test_profile_photo_rejects_non_images_and_big_files(citizens):
 
 def test_public_profile_opens_only_after_voting(citizens):
     a, b, c = citizens(3)
-    a.client.patch("/api/me", headers=a.h, json={"bio": "Hi", "email": "a@example.org", "interests": ["garbage"]})
+    mirpur = places.find("Dhaka", "Mirpur")
+    a.client.patch("/api/me", headers=a.h, json={"bio": "Hi", "email": "a@example.org",
+                                                  "home_district_id": mirpur[0], "home_place_id": mirpur[1]})
     a.client.put("/api/me/avatar", headers=a.h, files={"photo": ("me.jpg", photo_bytes(5), "image/jpeg")})
     rid = a.civic().json()["id"]
     # before the vote: the card has no reporter id or photo, and the profile looks like it doesn't exist
@@ -124,11 +128,13 @@ def test_public_profile_opens_only_after_voting(citizens):
     card = b.get(f"/api/reports/{rid}").json()
     assert card["results"]["reporter"]["id"] == a.id and card["results"]["reporter"]["avatar_url"].startswith("/api/people/")
     prof = b.get(f"/api/people/{a.id}").json()
-    assert prof["bio"] == "Hi" and prof["interests"] == ["garbage"] and prof["is_me"] is False
+    assert prof["bio"] == "Hi" and prof["is_me"] is False and "interests" not in prof
+    assert prof["location"]["label_en"] == "Mirpur, Dhaka" and prof["location"]["label_bn"] == "মিরপুর, ঢাকা"
     assert prof["email"] is None                                   # private unless switched on
     text = str(prof)
     assert "phone" not in text and "consents" not in text and "+880" not in text
-    assert prof["areas"] == [{"kind": "home", "ward_name_en": "Test ward", "ward_name_bn": "টেস্ট"}]   # shown (user decision)
+    # Feed areas are private (user decision 29 Nov 2026, reversing the earlier "shown" decision): no ward at all.
+    assert "areas" not in prof and "addresses" not in prof and "Test ward" not in text and "ward" not in text
     assert b.get(prof["avatar_url"]).status_code == 200
     assert len(b.get(f"/api/people/{a.id}/reports").json()) == 1
     a.client.patch("/api/me", headers=a.h, json={"email_public": True})
@@ -163,7 +169,7 @@ def test_deleted_account_profile_and_photo_are_gone(citizens, db):
     assert not (Path(settings.UPLOAD_DIR) / rel).exists()
     db.expire_all()
     u = db.get(User, a.id)
-    assert u.bio is None and u.avatar_path is None and u.interests == []
+    assert u.bio is None and u.avatar_path is None and u.home_district_id is None and u.home_place_id is None
 
 
 def test_admin_can_clear_abusive_profile_content_with_a_reason(citizens, client, db):
@@ -184,3 +190,39 @@ def test_admin_can_clear_abusive_profile_content_with_a_reason(citizens, client,
     assert me["bio"] is None and me["avatar_url"] is None and me["website"] is None
     assert not (Path(settings.UPLOAD_DIR) / rel).exists()
     assert db.query(AuditLog).filter_by(action="user.clear_profile").count() == 1
+
+
+def test_profile_location_is_a_real_district_and_place(citizens):
+    (a,) = citizens(1)
+    dhaka, mirpur = places.find("Dhaka", "Mirpur")
+    ng, fatullah = places.find("Narayanganj", "Fatullah")
+    patch = lambda body: a.client.patch("/api/me", headers=a.h, json=body)
+    assert patch({"home_district_id": dhaka, "home_place_id": mirpur}).status_code == 200
+    assert a.get("/api/me").json()["location"]["label_en"] == "Mirpur, Dhaka"
+    # a place from another district, an unknown district, a place with no district: all refused
+    for body in ({"home_district_id": dhaka, "home_place_id": fatullah}, {"home_district_id": 98},
+                 {"home_district_id": None, "home_place_id": mirpur}, {"home_place_id": 99999}):
+        r = patch(body)
+        assert r.status_code == 422, (body, r.text)
+    assert a.get("/api/me").json()["location"]["label_en"] == "Mirpur, Dhaka"       # refused changes change nothing
+    # a district only is fine; switching district drops a thana that no longer fits
+    assert patch({"home_district_id": ng}).status_code == 200
+    assert a.get("/api/me").json()["location"] == {**a.get("/api/me").json()["location"], "place_id": None, "label_en": "Narayanganj"}
+    assert patch({"home_place_id": fatullah}).status_code == 200
+    assert a.get("/api/me").json()["location"]["label_en"] == "Fatullah, Narayanganj"
+    # clearing the district clears the thana too
+    assert patch({"home_district_id": None}).status_code == 200
+    assert a.get("/api/me").json()["location"] is None
+
+
+def test_places_list_is_public_and_complete(client):
+    r = client.get("/api/places")
+    assert r.status_code == 200 and "max-age" in r.headers["cache-control"]
+    doc = r.json()
+    assert len(doc["districts"]) == 64
+    dhaka = next(d for d in doc["districts"] if d["en"] == "Dhaka")
+    names = [p["en"] for p in dhaka["places"]]
+    assert {"Mirpur", "Gulshan", "Dhanmondi", "Savar"} <= set(names)
+    assert names.index("Mirpur") < names.index("Savar")             # city thanas first, then upazilas
+    ids = [p["id"] for d in doc["districts"] for p in d["places"]]
+    assert len(ids) == len(set(ids))

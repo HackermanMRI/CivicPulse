@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import current_user, get_db
 from app.models import Report, User, Vote
-from app.routers.users import _addresses, profile_stats, public_fields
+from app.routers.users import profile_stats, public_fields
 from app.scoring.reputation import to_display
 from app.services import photos
 from app.services.reputation import reputation_of
@@ -50,7 +50,7 @@ def profile(user_id: uuid.UUID, viewer: User = Depends(current_user), db: Sessio
         "email": t.email if (t.email_public or t.id == viewer.id) else None,
         "reputation": {"display": to_display(rep.rep), "uncertainty_display": to_display(rep.uncertainty)},
         "stats": profile_stats(db, t.id),
-        "areas": [{"kind": a["kind"], "ward_name_en": a["ward_name_en"], "ward_name_bn": a["ward_name_bn"]} for a in _addresses(db, t)],
+        # Never the feed areas (user_addresses): only the owner sees those, on their own Feed areas page.
     }
 
 

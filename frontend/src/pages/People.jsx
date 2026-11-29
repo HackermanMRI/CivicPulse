@@ -1,14 +1,15 @@
 // Profiles (UI v2): the shared profile header, badges, the profile-completeness meter, the edit sheet, the photo
 // cropper and the public profile page (/gg/people/:id, /pp/people/:id).
 // Privacy: a public profile opens only after the viewer voted on one of that person's reports (server rule); the
-// phone number and home/work wards never appear on it, and the email only if the person chose "Show my email".
+// phone number and the feed areas never appear on it, and the email only if the person chose "Show my email". The
+// only place on it is the optional profile location the person picked ("Mirpur, Dhaka").
 import { m } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { Icon, categoryIcon } from "../components/icons.jsx";
-import { catStyle, ScoreRing } from "../components/Report.jsx";
+import { Icon } from "../components/icons.jsx";
+import { ProfileCover } from "../components/ProfileCover.jsx";
+import { ScoreRing } from "../components/Report.jsx";
 import { Shell } from "../components/Shell.jsx";
-import { Avatar, Button, DemoBadge, Dialog, ErrorState, Field, Skeleton, StateBlock, Switch, cx, inputCls, textareaCls } from "../components/ui.jsx";
-import { kindLabel } from "../components/Areas.jsx";
+import { Avatar, Button, DemoBadge, Dialog, ErrorState, Field, Select, Skeleton, StateBlock, Switch, cx, inputCls, textareaCls } from "../components/ui.jsx";
 import { CardList } from "./GreenGuard.jsx";
 import { api } from "../lib/api.js";
 import { fmtDate, initials } from "../lib/format.js";
@@ -19,23 +20,8 @@ import { useApp, useData } from "../lib/store.jsx";
 // "Sep 2026": fixed month names, so every browser shows "Sep", never "Sept" (same rule as lib/format.js).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monthYear = { format: (d) => { const [y, mo] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit" }).format(d).split("-"); return `${MONTHS[Number(mo) - 1]} ${y}`; } };
-export const PRICES_INTEREST = { code: "prices", name_en: "Market prices", name_bn: "বাজারদর" };
 
 // ---------- header ----------
-
-// The cover is generated, not uploaded (no extra content to moderate): the module colour, a soft glow and the
-// CityPulse pulse line. It is the same for everyone in a module, so it reads as "a CityPulse profile".
-function Cover() {
-  return (
-    <div className="relative h-36 overflow-hidden rounded-[28px] bg-gradient-to-br from-primary to-[color-mix(in_srgb,var(--primary)_55%,black)] md:h-48" aria-hidden>
-      <span className="absolute -right-16 -top-20 size-72 rounded-full bg-glow/40 blur-3xl" />
-      <span className="absolute -bottom-24 left-6 size-56 rounded-full bg-white/10 blur-2xl" />
-      <svg viewBox="0 0 400 140" preserveAspectRatio="none" className="absolute inset-x-0 bottom-6 h-16 w-full text-white/35">
-        <path className="cp-draw" pathLength="1" d="M0 80 H120 L136 80 L148 40 L164 118 L176 62 L188 80 H260 L272 80 L282 58 L294 104 L302 80 H400" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </div>
-  );
-}
 
 function Detail({ icon, children }) {
   return (
@@ -43,24 +29,6 @@ function Detail({ icon, children }) {
       <Icon name={icon} className="size-[18px] shrink-0" />
       <span className="min-w-0 truncate">{children}</span>
     </li>
-  );
-}
-
-export function InterestChips({ codes, categories, className }) {
-  const all = [...(categories || []), PRICES_INTEREST];
-  const items = (codes || []).map((c) => all.find((x) => x.code === c)).filter(Boolean);
-  if (!items.length) return null;
-  return (
-    <ul className={cx("flex flex-wrap gap-2", className)} aria-label="Interests">
-      {items.map((c, i) => (
-        <m.li key={c.code} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...pop, delay: 0.15 + i * 0.04 }}>
-          <span style={catStyle(c.code === "prices" ? null : c.code)} className={cx("inline-flex h-8 items-center gap-1.5 rounded-full px-3 fs-13.5 font-bold", c.code === "prices" ? "bg-primary/12 text-primary" : "bg-cat/12 text-cat-text")}>
-            <Icon name={c.code === "prices" ? "tag" : categoryIcon(c.code)} className="size-4" strokeWidth={2.3} />
-            {c.name_en}
-          </span>
-        </m.li>
-      ))}
-    </ul>
   );
 }
 
@@ -86,12 +54,11 @@ function ReputationRow({ rep, onHow }) {
 }
 
 // Shared by your own profile and someone else's. `own` adds the photo button and the edit action.
-export function ProfileHeader({ person, own, categories, onEdit, onPhoto, onHowReputation, extra }) {
-  const areas = own ? person.addresses : person.areas;
+export function ProfileHeader({ person, own, onEdit, onPhoto, onHowReputation, extra }) {
   const site = person.website ? safeHost(person.website) : null;
   return (
     <section>
-      <Cover />
+      <ProfileCover />
       <div className="relative -mt-14 flex items-end justify-between gap-3 px-3 md:-mt-16 md:px-5">
         <m.span className="relative" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={pop}>
           <Avatar
@@ -125,6 +92,7 @@ export function ProfileHeader({ person, own, categories, onEdit, onPhoto, onHowR
           </button>
         ) : null}
         <ul className="mt-3 space-y-1.5">
+          {person.location && <Detail icon="mapPin">{person.location.label_en}</Detail>}
           {person.occupation && <Detail icon="briefcase">{person.occupation}</Detail>}
           {site && (
             <Detail icon="link">
@@ -146,15 +114,9 @@ export function ProfileHeader({ person, own, categories, onEdit, onPhoto, onHowR
               <span className="ml-1.5 text-xs font-semibold">· only you</span>
             </Detail>
           )}
-          {(areas || []).map((a, i) => (
-            <Detail key={i} icon="mapPin">
-              {kindLabel(a.kind)}: <b className="font-bold text-ink">{a.ward_name_en}</b>
-            </Detail>
-          ))}
           <Detail icon="calendar">Member since {monthYear.format(new Date(person.member_since))}</Detail>
         </ul>
         {person.reputation && <ReputationRow rep={person.reputation} onHow={onHowReputation} />}
-        <InterestChips codes={person.interests} categories={categories} className="mt-4" />
         {extra}
       </div>
     </section>
@@ -269,7 +231,7 @@ export function Badges({ stats, rep }) {
 const STEPS = [
   ["photo", "Add a profile photo", (p) => Boolean(p.avatar_url)],
   ["bio", "Write a short bio", (p) => Boolean(p.bio)],
-  ["interests", "Pick what you care about", (p) => (p.interests || []).length > 0],
+  ["location", "Add your location", (p) => Boolean(p.location)],
   ["occupation", "Add what you do", (p) => Boolean(p.occupation)],
   ["website", "Add a link or email", (p) => Boolean(p.website || p.email)],
 ];
@@ -299,7 +261,47 @@ export function Completeness({ me, onEdit, onPhoto }) {
 
 const LIMITS = { bio: 160, occupation: 60, website: 200 };
 
-export function EditProfile({ open, onClose, me, categories, onSaved }) {
+// The profile location: a district, then one of its thanas/upazilas (city thanas first), from GET /api/places.
+// Both are optional; changing the district clears the thana. Shown on the profile as "Mirpur, Dhaka".
+function LocationFields({ district, place, onChange }) {
+  const places = useData(() => api("/api/places"), [], "bd-places");
+  const districts = places.data?.districts || [];
+  const current = districts.find((d) => String(d.id) === String(district));
+  return (
+    <fieldset className="space-y-3">
+      <legend className="fs-15 font-bold">Location</legend>
+      <p className="-mt-2 text-sm text-muted">Optional. Shown on your profile, for example "Mirpur, Dhaka". Your feed areas stay private.</p>
+      {places.error ? (
+        <p className="text-sm text-err">Couldn't load the list of places. Try again later.</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="District" id="pf-district">
+            <Select id="pf-district" value={district} disabled={!places.data} onChange={(e) => onChange(e.target.value, "")}>
+              <option value="">Not set</option>
+              {districts.map((d) => (
+                <option key={d.id} value={String(d.id)}>
+                  {d.en}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Thana / Upazila" id="pf-place">
+            <Select id="pf-place" value={place} disabled={!current} onChange={(e) => onChange(district, e.target.value)}>
+              <option value="">{current ? "Not set" : "Choose a district first"}</option>
+              {(current?.places || []).map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.en}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+export function EditProfile({ open, onClose, me, onSaved }) {
   const { toast } = useApp();
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -313,22 +315,23 @@ export function EditProfile({ open, onClose, me, categories, onSaved }) {
         website: me.website || "",
         email: me.email || "",
         email_public: Boolean(me.email_public),
-        interests: me.interests || [],
+        home_district_id: me.location ? String(me.location.district_id) : "",
+        home_place_id: me.location?.place_id ? String(me.location.place_id) : "",
       });
     if (open) setError(null);
   }, [open, me]);
   if (!form) return null;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const lockedUntil = me.name_change_available_at ? fmtDate(me.name_change_available_at) : null;
-  const toggle = (code) => setForm((f) => ({ ...f, interests: f.interests.includes(code) ? f.interests.filter((c) => c !== code) : [...f.interests, code] }));
 
   async function save(e) {
     e.preventDefault();
     const body = {};
     for (const k of Object.keys(form)) {
-      const before = k === "interests" ? me.interests || [] : k === "email_public" ? Boolean(me.email_public) : me[k] || "";
+      const loc = { home_district_id: me.location?.district_id, home_place_id: me.location?.place_id };
+      const before = k in loc ? (loc[k] ? String(loc[k]) : "") : k === "email_public" ? Boolean(me.email_public) : me[k] || "";
       const after = typeof form[k] === "string" ? form[k].trim() : form[k];
-      if (JSON.stringify(before) !== JSON.stringify(after)) body[k] = after === "" && k !== "display_name" ? null : after;
+      if (JSON.stringify(before) !== JSON.stringify(after)) body[k] = after === "" && k !== "display_name" ? null : k in loc ? Number(after) : after;
     }
     if (!Object.keys(body).length) return onClose();
     setBusy(true);
@@ -377,31 +380,11 @@ export function EditProfile({ open, onClose, me, categories, onSaved }) {
           </Field>
           <Switch id="pf-mail-public" checked={form.email_public} onChange={set("email_public")} label="Show my email on my profile" sub="Only people who checked one of your reports can see your profile." />
         </div>
-        <fieldset>
-          <legend className="fs-15 font-bold">What do you care about?</legend>
-          <p className="mt-0.5 text-sm text-muted">Shown as chips on your profile.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {[...(categories || []), PRICES_INTEREST].map((c) => {
-              const on = form.interests.includes(c.code);
-              return (
-                <button
-                  type="button"
-                  key={c.code}
-                  aria-pressed={on}
-                  onClick={() => toggle(c.code)}
-                  style={catStyle(c.code === "prices" ? null : c.code)}
-                  className={cx(
-                    "press inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] px-3.5 fs-14 font-bold transition-colors duration-150",
-                    on ? "border-transparent bg-cat text-white" : "border-line bg-surface text-ink hover:bg-soft/40",
-                  )}
-                >
-                  <Icon name={on ? "check" : c.code === "prices" ? "tag" : categoryIcon(c.code)} className="size-4" strokeWidth={2.4} />
-                  {c.name_en}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
+        <LocationFields
+          district={form.home_district_id}
+          place={form.home_place_id}
+          onChange={(d, p) => setForm((f) => ({ ...f, home_district_id: d, home_place_id: p }))}
+        />
         <div className="sticky bottom-0 -mx-5 flex gap-3 border-t border-hair bg-bg px-5 pb-1 pt-3">
           <Button type="button" kind="outline" className="flex-1" onClick={onClose}>
             Cancel
@@ -596,7 +579,6 @@ export function PersonPage() {
   const id = path.split("/")[3];
   const module = moduleFromPath(path);
   const person = useData(() => api(`/api/people/${id}`), [id], `person:${id}`);
-  const cats = useData(() => api("/api/categories"), [], "categories");
   const reports = useData(() => api(`/api/people/${id}/reports`), [id], `person-reports:${id}`);
   const p = person.data;
   return (
@@ -629,7 +611,7 @@ export function PersonPage() {
               </button>
             </p>
           )}
-          <ProfileHeader person={p} categories={cats.data} />
+          <ProfileHeader person={p} />
           <StatTiles stats={p.stats} />
           <Badges stats={p.stats} rep={p.reputation} />
           <section>

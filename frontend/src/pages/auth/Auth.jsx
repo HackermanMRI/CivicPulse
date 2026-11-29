@@ -541,7 +541,7 @@ export function Signup() {
       {step === 5 && (
         <form className="flex flex-1 flex-col" onSubmit={finish}>
           <StepTitle step={5} total={TOTAL} what="your areas" title="Your areas">
-            Pick wards where you live, work or often go. Your feed and alerts come from these wards.
+            Pick wards where you live, work or often go. Your feed and alerts come from these wards. Only you can see them.
           </StepTitle>
           <div className="mt-6">
             <AreaEditor

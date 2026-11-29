@@ -29,7 +29,7 @@ from app.models import (
 )
 from app.scoring.components import Vote as EngineVote, vote_weight
 from app.security.passwords import hash_password, validate_password
-from app.services import analytics, photos, pipeline
+from app.services import analytics, photos, pipeline, places
 from app.services.reputation import reputation_of
 
 SEED_VERSION = "demo-1"
@@ -195,6 +195,10 @@ class Seeder:
             p["device"] = self._device(u, n, u.created_at)
             for kind, wk in p["kinds"]:
                 db.add(UserAddress(user_id=u.id, ward_id=self.wards[wk].id, kind=kind, created_at=u.created_at))
+            home_ward = next((wk for kind, wk in p["kinds"] if kind == "home"), None)
+            if home_ward in D.WARD_PLACE:                                  # every 4th seed person leaves it empty
+                if p["login"] or n % 4:
+                    u.home_district_id, u.home_place_id = places.find(*D.WARD_PLACE[home_ward])
             for purpose in ("location", "camera", "research_use"):
                 db.add(Consent(user_id=u.id, purpose=purpose, granted=True, version="DEMO", created_at=u.created_at))
         db.flush()

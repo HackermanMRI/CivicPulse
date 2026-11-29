@@ -1,11 +1,12 @@
 """Reference lists: wards, markets, categories and commodities (spec §2 geo module)."""
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from geoalchemy2 import Geography
 from sqlalchemy import cast, func, text
 from sqlalchemy.orm import Session
 
 from app.core.deps import current_user, get_db
 from app.models import Category, Commodity, Market, User, Ward
+from app.services import places
 
 router = APIRouter(prefix="/api", tags=["Reference"])
 
@@ -25,6 +26,13 @@ FROM (SELECT id, name_en, name_bn, geom IS NULL AS approx,
       FROM wards) w
 ORDER BY name_en
 """)
+
+
+@router.get("/places")
+def bd_places(response: Response):
+    """Districts and their thanas/upazilas for the profile location dropdowns. Static public data, no user data."""
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return places.places_doc()
 
 
 @router.get("/wards/shapes")

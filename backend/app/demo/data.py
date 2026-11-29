@@ -41,6 +41,13 @@ DEMO_ACCOUNTS = [
     ("Demo Citizen 3", "+8801700000003", [("home", "beast"), ("work", "bwest")], "green_guard"),
 ]
 
+# Profile location shown on each DEMO profile, by home ward (district, thana/upazila in bd_places.json).
+WARD_PLACE = {
+    "bwest": ("Dhaka", "Vatara"), "beast": ("Dhaka", "Vatara"), "bkb": ("Dhaka", "Vatara"),
+    "chashara": ("Narayanganj", "Narayanganj Sadar"), "tanbazar": ("Narayanganj", "Narayanganj Sadar"),
+    "fatullah": ("Narayanganj", "Fatullah"), "digu": ("Narayanganj", "Narayanganj Sadar"),
+}
+
 # Seed-only users (no phone, no password: they cannot log in).
 SEED_NAMES = ["Rahim", "Karima", "Sabbir", "Nusrat", "Tanvir", "Farzana", "Imran", "Sharmin", "Arif", "Mitu",
               "Jamal", "Ruma", "Hasan", "Laboni", "Rakib"]

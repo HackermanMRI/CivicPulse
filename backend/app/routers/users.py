@@ -17,7 +17,7 @@ from app.core.audit import audit
 from app.core.deps import client_ip, current_user, get_db
 from app.core.params import get_params
 from app.core.timeutil import now_utc
-from app.services import photos
+from app.services import photos, places
 from app.core.tokens import revoke_all_for_user
 from app.models import Commodity, Consent, PriceWatch, Report, ReputationEvent, SavedPost, User, UserAddress, Vote, Ward
 from app.scoring.reputation import to_display
@@ -54,7 +54,10 @@ class ProfilePatch(Strict):
     bio: str | None = Field(default=None, max_length=160)
     occupation: str | None = Field(default=None, max_length=60)
     website: str | None = Field(default=None, max_length=200)
-    interests: list[str] | None = Field(default=None, max_length=20)
+    # Optional public profile location: a district and, optionally, one of its thanas/upazilas (bd_places.json).
+    # Send null to clear. A district change without a place keeps the place only if it belongs to the new district.
+    home_district_id: int | None = Field(default=None, ge=1, le=99)
+    home_place_id: int | None = Field(default=None, ge=1, le=99999)
 
     _blank = field_validator("email", "bio", "occupation", "website", mode="before")(_blank_to_none)
 
@@ -122,10 +125,6 @@ def _addresses(db: Session, user: User) -> list[dict]:
             for a, w in rows]
 
 
-def allowed_interests() -> set[str]:
-    return {c.code for c in get_params().categories} | {"prices"}
-
-
 def avatar_url(user: User) -> str | None:
     """API path (never a file path). `v` changes with every new photo, so caches never show an old one."""
     if not user.avatar_path or user.state == "deleted":
@@ -148,8 +147,8 @@ def profile_stats(db: Session, user_id) -> dict:
 
 
 def public_fields(user: User) -> dict:
-    return {"bio": user.bio, "occupation": user.occupation, "website": user.website,
-            "interests": list(user.interests or []), "avatar_url": avatar_url(user)}
+    return {"bio": user.bio, "occupation": user.occupation, "website": user.website, "avatar_url": avatar_url(user),
+            "location": places.location(user.home_district_id, user.home_place_id)}
 
 
 @router.get("")
@@ -186,13 +185,17 @@ def _next_rename(user: User):
 def update_me(body: ProfilePatch, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     ratelimit.enforce(f"profile:{user.id}", 30, 3600, "Too many profile changes. Try again later.")
     changes = body.model_dump(exclude_unset=True)
-    if "interests" in changes:
-        picked = list(dict.fromkeys(changes["interests"] or []))          # de-duplicate, keep order
-        if any(code not in allowed_interests() for code in picked):
-            raise HTTPException(status_code=422, detail="Choose interests from the list.")
-        if len(picked) > get_params().profile.max_interests:
-            raise HTTPException(status_code=422, detail=f"Choose at most {get_params().profile.max_interests} interests.")
-        changes["interests"] = picked
+    if "home_district_id" in changes or "home_place_id" in changes:
+        district = changes.get("home_district_id", user.home_district_id)
+        place = changes.get("home_place_id", user.home_place_id)
+        if "home_place_id" not in changes and place is not None and places.check(district, place):
+            place = None                                                  # new district: the old thana no longer fits
+        if district is None:
+            place = None if "home_place_id" not in changes else place
+        problem = places.check(district, place)
+        if problem:
+            raise HTTPException(status_code=422, detail=problem)
+        changes["home_district_id"], changes["home_place_id"] = district, place
     new_name = changes.get("display_name")
     if new_name is not None and new_name != user.display_name:
         nxt = _next_rename(user)
@@ -247,7 +250,7 @@ def delete_me(request: Request, user: User = Depends(current_user), db: Session 
     user.pass_hash = None
     old_avatar = user.avatar_path
     user.bio = user.occupation = user.website = user.avatar_path = None
-    user.interests = []
+    user.home_district_id = user.home_place_id = None
     user.email_public = False
     user.state = "deleted"
     user.deleted_at = now_utc()
