@@ -35,14 +35,26 @@ alerts and also appears on the public profile (see "Earlier decision this revers
 
 ## 1. Cover (option A, skyline pulse)
 
-Generated SVG in `People.jsx` (`Cover`), the same for every profile in a module, owner's and public.
+Generated SVG in `components/ProfileCover.jsx`, the same for every profile in a module, owner's and public.
+
+**Look changed on 30 Nov 2026 (user):** the multicolour buildings looked like a rainbow and the user preferred the
+old cover's shade. From six demos (classic pulse, tonal skyline, line-art city, horizon glow, civic map, layered
+skyline, each in day and night) the user chose **4, Horizon glow, keeping the rickshaw animation**:
+
+- the sky is the old cover's gradient (the module colour fading darker, with its glow in the top corner); night is
+  the same hue, deeper, with a moon and stars;
+- the city is one dark silhouette against a soft glow of the module's accent colour (sunset by day, city lights
+  at night), with warm windows and rooftop water tanks;
+- the rickshaw, pings and heartbeat stay; the rickshaw takes the module's colours *(my call, to avoid a rainbow)*.
+
+The bullets below are the original option A and still hold, except the near-layer colours.
 
 - **Text:** "CityPulse" large at the top left; under it, the module's own name: "Green Guard" or
   "Price Patrol" (user: each module shows its own name).
 - **Scene:** a city skyline along the bottom in two layers:
   - **far layer:** towers in the module colour, drifting very slowly for depth;
-  - **near layer:** buildings in varied muted colours (terracotta, mustard, sky blue, mint, rose; user asked
-    for different colours) with rooftop water tanks.
+  - **near layer:** ~~buildings in varied muted colours~~ one silhouette colour (changed 30 Nov, see above),
+    with rooftop water tanks.
 - **Motion:**
   - the heartbeat line draws across the rooftops, fades, and draws again;
   - windows light up and dim at random;
