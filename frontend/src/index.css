@@ -641,6 +641,60 @@
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
 
+  /* Result score card (components/Report.jsx, Results). Each score sits on a raised tile: a light-to-tinted gradient,
+     a white top highlight, a darker bottom lip for depth, and a soft drop shadow in the tile's own colour. The lip is
+     also the meter (track + fill, scaled with transform only). Credibility uses the module colour, uncertainty amber. */
+  .cp-score-card {
+    box-shadow: 0 12px 26px -18px rgb(0 0 0 / 0.45);
+  }
+  .cp-score-tile {
+    --tile: var(--primary);
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tile) 4%, var(--surface)),
+      color-mix(in srgb, var(--tile) 12%, var(--surface))
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      0 1px 1px color-mix(in srgb, var(--tile) 22%, transparent),
+      0 6px 14px -8px color-mix(in srgb, var(--tile) 60%, transparent);
+  }
+  .cp-score-tile[data-tone="uncertainty"] {
+    --tile: var(--color-warn);
+  }
+  :root[data-theme="dark"] .cp-score-tile {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tile) 16%, var(--surface)),
+      color-mix(in srgb, var(--tile) 7%, var(--surface))
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 1px 1px rgb(0 0 0 / 0.4),
+      0 8px 16px -8px rgb(0 0 0 / 0.7);
+  }
+  .cp-score-num {
+    text-shadow: 0 2px 0 color-mix(in srgb, var(--tile) 16%, transparent);
+  }
+  .cp-score-meter {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 5px;
+    background: color-mix(in srgb, var(--tile) 18%, transparent);
+  }
+  .cp-score-fill {
+    display: block;
+    height: 100%;
+    transform-origin: left center;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--tile) 70%, var(--surface)), var(--tile));
+  }
+  :root[data-theme="dark"] .cp-score-meter {
+    background: color-mix(in srgb, var(--tile) 22%, transparent);
+  }
+
   /* Profile cover (components/ProfileCover.jsx), "Horizon glow" (user's pick, 30 Nov 2026). The base styles are
      the still frame shown with reduced motion: the heartbeat fully drawn, the rickshaw parked, windows softly lit.
      Colours: the old cover's shade, built from the module's light-mode primary (--cv-base) so night keeps the same

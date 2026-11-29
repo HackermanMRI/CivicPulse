@@ -137,9 +137,12 @@ export function ScoreRing({ value, status, size = 64, delay = REVEAL.ring, color
 }
 
 // Result score card (D6, user's pick 29 Nov 2026): a band in the status colour on top, then two equal halves for
-// the project's two headline numbers. Credibility uses the module colour; uncertainty always uses amber on its own
-// tinted half, so it reads as its own measure. The words under the numbers ("High", "Medium"…) come from the
-// server, which derives them from the same thresholds as the status; no threshold value is ever shown.
+// the project's two headline numbers. Credibility uses the module colour; uncertainty always uses amber, so it
+// reads as its own measure. The words under the numbers ("High", "Medium"…) come from the server, which derives
+// them from the same thresholds as the status; no threshold value is ever shown.
+// 30 Nov 2026 (user): the halves are raised 3D tiles with a drop shadow, and each tile's bottom edge is a meter of
+// its score (0–100). The band and the body are stacked blocks of the same width; the old band pulled itself 1 px over
+// the border (-m-px), so the solid amber half painted over the band and the divider looked out of line.
 const STATUS_TINT = {
   strongly_supported: "border-st-high/25 bg-st-high/[0.07]",
   supported: "border-st-cred/25 bg-st-cred/[0.07]",
@@ -148,14 +151,24 @@ const STATUS_TINT = {
   pending: "border-st-cred/20 bg-st-cred/[0.05]",
 };
 
-function ScoreHalf({ value, label, level, tone }) {
+function ScoreTile({ value, label, level, tone }) {
   const amber = tone === "uncertainty";
+  const share = value == null ? 0 : Math.max(0, Math.min(100, value)) / 100;
   return (
-    <div className={cx("flex min-w-0 items-center gap-2 px-3 py-2", amber && "rounded-br-[15px] bg-warn-soft")}>
-      <span className={cx("num fsd-40 font-extrabold leading-none", amber ? "text-warn-ink" : "text-primary")}>{value ?? "—"}</span>
+    <div className="cp-score-tile flex min-w-0 items-center gap-2 px-2.5 pb-3 pt-2 max-[359px]:gap-1.5 max-[359px]:px-2" data-tone={tone}>
+      <span className={cx("cp-score-num num fsd-36 font-extrabold leading-none max-[359px]:fsd-30", amber ? "text-warn-ink" : "text-primary")}>{value ?? "—"}</span>
       <span className={cx("min-w-0 fs-12.5 font-bold leading-tight", amber ? "text-warn-ink" : "text-primary")}>
         {label}
         {level && <span className="block font-semibold text-muted">{level}</span>}
+      </span>
+      {/* the tile's bottom edge is a meter: how far the score reaches from 0 to 100 (the number says it in text) */}
+      <span className="cp-score-meter" aria-hidden>
+        <m.span
+          className="cp-score-fill"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: share }}
+          transition={{ duration: REVEAL.ringDuration, ease: [0.2, 0, 0, 1], delay: REVEAL.details }}
+        />
       </span>
     </div>
   );
@@ -167,9 +180,9 @@ function Results({ r, onWhy }) {
   return (
     <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={enter()}>
       {/* No overflow clipping (corners are rounded on the parts instead), so the "Why" link keeps its 44 px tap area. */}
-      <div className={cx("mx-3 mt-3 rounded-2xl border", STATUS_TINT[res.status] || STATUS_TINT.pending)}>
+      <div className="cp-score-card mx-3 mt-3 rounded-2xl">
         <m.div
-          className={cx("-m-px flex items-center justify-between gap-2 rounded-t-2xl px-3 py-1.5 text-white", st.color)}
+          className={cx("flex items-center justify-between gap-2 rounded-t-2xl px-3 py-1.5 text-white", st.color)}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2, delay: REVEAL.details }}
@@ -182,9 +195,9 @@ function Results({ r, onWhy }) {
             Why this score?
           </button>
         </m.div>
-        <div className="grid grid-cols-2">
-          <ScoreHalf value={res.credibility_display} label="Credibility" level={res.credibility_level} tone="credibility" />
-          <ScoreHalf value={res.uncertainty_display} label="Uncertainty" level={res.uncertainty_level} tone="uncertainty" />
+        <div className={cx("grid grid-cols-2 gap-1.5 rounded-b-2xl border border-t-0 p-1.5", STATUS_TINT[res.status] || STATUS_TINT.pending)}>
+          <ScoreTile value={res.credibility_display} label="Credibility" level={res.credibility_level} tone="credibility" />
+          <ScoreTile value={res.uncertainty_display} label="Uncertainty" level={res.uncertainty_level} tone="uncertainty" />
         </div>
       </div>
       <VoteTiles votes={res.votes} />
