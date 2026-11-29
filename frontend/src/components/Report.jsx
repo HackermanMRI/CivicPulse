@@ -4,7 +4,7 @@
 // votes and verification photos appear after it.
 // UI v2 "liveliness" uses only data a blind card already has: the category (colour), the time (live ring under
 // 30 minutes) and the report location (distance from you). Nothing here hints at a result before the vote.
-import { m } from "motion/react";
+import { m, useReducedMotionConfig } from "motion/react";
 import { memo, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.js";
 import { COMPONENT, DECISION, DECISION_PAST, MODE, MODE_SHORT, STATUS, ago, fmtLongStamp, fmtTime, initials } from "../lib/format.js";
@@ -92,19 +92,47 @@ function Reputation({ r }) {
   );
 }
 
+// Category chip on the feed photo (30 Nov 2026, user): a small one-line reminder, English name only; the open
+// report shows both names in full. When the card first scrolls into view the chip wipes in from left to right while
+// its icon pops in with one full turn. Clip-path on a 26 px chip and transform on the icon: cheap, no layout. With
+// reduced motion (OS or in-app) it simply appears.
+const CHIP_WIPE = {
+  hidden: { clipPath: "inset(0 100% 0 0 round 999px)" },
+  // the clip is removed at the end, so it no longer cuts off the chip's shadow
+  shown: {
+    clipPath: "inset(0 0% 0 0 round 999px)",
+    transitionEnd: { clipPath: "none" },
+    transition: { duration: 0.42, ease: [0.2, 0, 0, 1], delay: 0.05 },
+  },
+};
+const CHIP_ICON = {
+  hidden: { scale: 0.3, rotate: -360 },
+  shown: { scale: 1, rotate: 0, transition: { type: "spring", stiffness: 260, damping: 18, mass: 0.9 } },
+};
+const CHIP_TEXT = {
+  hidden: { opacity: 0, x: -6 },
+  shown: { opacity: 1, x: 0, transition: { duration: 0.24, ease: [0.2, 0, 0, 1], delay: 0.2 } },
+};
+
 function CategoryChip({ category }) {
+  const still = useReducedMotionConfig();
+  const anim = still ? { initial: false } : { initial: "hidden", whileInView: "shown", viewport: { once: true, amount: 0.8 } };
+  // The in-view trigger sits on an unclipped wrapper: Chrome counts a clipped element as 0% visible, so a trigger on
+  // the clipped chip itself would never fire. The variants flow down to the chip, its icon and its text.
   return (
-    <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-2xl bg-cat py-1.5 pl-1.5 pr-3 text-white shadow-[0_8px_18px_-6px_rgb(0_0_0/0.45)]">
-      <span className="grid size-7 place-items-center rounded-[10px] bg-white/20">
-        <Icon name={categoryIcon(category?.code)} className="size-4" strokeWidth={2.4} />
-      </span>
-      <span className="leading-none">
-        <span className="display block fs-15.5">{category?.name_en}</span>
-        <span className="mt-0.5 block fs-13 text-white/90" lang="bn">
-          {category?.name_bn}
-        </span>
-      </span>
-    </span>
+    <m.span {...anim} className="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)]">
+      <m.span
+        variants={still ? undefined : CHIP_WIPE}
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-cat py-[3px] pl-[3px] pr-2.5 text-white shadow-[0_6px_14px_-6px_rgb(0_0_0/0.5)]"
+      >
+        <m.span variants={still ? undefined : CHIP_ICON} className="grid size-5 shrink-0 place-items-center rounded-full bg-white/25">
+          <Icon name={categoryIcon(category?.code)} className="size-3" strokeWidth={2.6} />
+        </m.span>
+        <m.span variants={still ? undefined : CHIP_TEXT} className="min-w-0 truncate fs-12.5 font-bold leading-none">
+          {category?.name_en}
+        </m.span>
+      </m.span>
+    </m.span>
   );
 }
 
