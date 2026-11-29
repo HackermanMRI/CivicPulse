@@ -4,7 +4,7 @@
 // votes and verification photos appear after it.
 // UI v2 "liveliness" uses only data a blind card already has: the category (colour), the time (live ring under
 // 30 minutes) and the report location (distance from you). Nothing here hints at a result before the vote.
-import { m } from "motion/react";
+import { m, useReducedMotionConfig } from "motion/react";
 import { memo, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api.js";
 import { COMPONENT, DECISION, DECISION_PAST, MODE, MODE_SHORT, STATUS, ago, fmtLongStamp, fmtTime, initials } from "../lib/format.js";
@@ -92,19 +92,59 @@ function Reputation({ r }) {
   );
 }
 
+// Category chip on the feed photo (30 Nov 2026, user): a small one-line reminder, English name only; the open
+// report shows both names in full. It is clear Liquid Glass (user, 30 Nov): it floats over the photo, so it is the
+// one overlay allowed glass (the report card itself stays solid, V4). Clear variant rules: over media, with a dark
+// dimming tint, a bold white label, and the category colour kept on the icon disc (colour lives in the content, not
+// the glass). Styles and fallbacks are in index.css (.cp-chip-glass).
+//
+// Motion, once, when the card first scrolls into view: the glass materialises by its blur rising (lensing in, not a
+// fade) while it wipes in from left to right, the icon pops in with one full turn, the name slides in, and a light
+// sweep crosses the glass. Only clip-path, transform and one CSS variable animate, on a 26 px chip. With reduced
+// motion (OS or in-app) it simply appears.
+const CHIP_WIPE = {
+  hidden: { clipPath: "inset(0 100% 0 0 round 999px)", "--chip-blur": "0px" },
+  // the clip is removed at the end, so it no longer cuts off the chip's shadow
+  shown: {
+    clipPath: "inset(0 0% 0 0 round 999px)",
+    "--chip-blur": "8px",
+    transitionEnd: { clipPath: "none" },
+    transition: { duration: 0.46, ease: [0.2, 0, 0, 1], delay: 0.05 },
+  },
+};
+const CHIP_ICON = {
+  hidden: { scale: 0.3, rotate: -360 },
+  shown: { scale: 1, rotate: 0, transition: { type: "spring", stiffness: 260, damping: 18, mass: 0.9 } },
+};
+const CHIP_TEXT = {
+  hidden: { opacity: 0, x: -6 },
+  shown: { opacity: 1, x: 0, transition: { duration: 0.24, ease: [0.2, 0, 0, 1], delay: 0.2 } },
+};
+const CHIP_SHEEN = {
+  hidden: { x: "-110%" },
+  shown: { x: "260%", transition: { duration: 0.8, ease: [0.4, 0, 0.2, 1], delay: 0.32 } },
+};
+
 function CategoryChip({ category }) {
+  const still = useReducedMotionConfig();
+  const anim = still ? { initial: false } : { initial: "hidden", whileInView: "shown", viewport: { once: true, amount: 0.8 } };
+  // The in-view trigger sits on an unclipped wrapper: Chrome counts a clipped element as 0% visible, so a trigger on
+  // the clipped chip itself would never fire. The variants flow down to the chip, its icon, text and light sweep.
   return (
-    <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-2xl bg-cat py-1.5 pl-1.5 pr-3 text-white shadow-[0_8px_18px_-6px_rgb(0_0_0/0.45)]">
-      <span className="grid size-7 place-items-center rounded-[10px] bg-white/20">
-        <Icon name={categoryIcon(category?.code)} className="size-4" strokeWidth={2.4} />
-      </span>
-      <span className="leading-none">
-        <span className="display block fs-15.5">{category?.name_en}</span>
-        <span className="mt-0.5 block fs-13 text-white/90" lang="bn">
-          {category?.name_bn}
-        </span>
-      </span>
-    </span>
+    <m.span {...anim} className="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)]">
+      <m.span
+        variants={still ? undefined : CHIP_WIPE}
+        className="cp-chip-glass relative inline-flex min-w-0 items-center gap-1.5 overflow-hidden rounded-full py-[3px] pl-[3px] pr-2.5 text-white"
+      >
+        <m.span variants={still ? undefined : CHIP_ICON} className="cp-chip-icon grid size-5 shrink-0 place-items-center rounded-full bg-cat shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]">
+          <Icon name={categoryIcon(category?.code)} className="size-3" strokeWidth={2.6} />
+        </m.span>
+        <m.span variants={still ? undefined : CHIP_TEXT} className="min-w-0 truncate fs-12.5 font-bold leading-none">
+          {category?.name_en}
+        </m.span>
+        {!still && <m.span variants={CHIP_SHEEN} className="cp-chip-sheen" aria-hidden />}
+      </m.span>
+    </m.span>
   );
 }
 
@@ -137,9 +177,12 @@ export function ScoreRing({ value, status, size = 64, delay = REVEAL.ring, color
 }
 
 // Result score card (D6, user's pick 29 Nov 2026): a band in the status colour on top, then two equal halves for
-// the project's two headline numbers. Credibility uses the module colour; uncertainty always uses amber on its own
-// tinted half, so it reads as its own measure. The words under the numbers ("High", "Medium"…) come from the
-// server, which derives them from the same thresholds as the status; no threshold value is ever shown.
+// the project's two headline numbers. Credibility uses the module colour; uncertainty always uses amber, so it
+// reads as its own measure. The words under the numbers ("High", "Medium"…) come from the server, which derives
+// them from the same thresholds as the status; no threshold value is ever shown.
+// 30 Nov 2026 (user): the halves are raised 3D tiles with a drop shadow, and each tile's bottom edge is a meter of
+// its score (0–100). The band and the body are stacked blocks of the same width; the old band pulled itself 1 px over
+// the border (-m-px), so the solid amber half painted over the band and the divider looked out of line.
 const STATUS_TINT = {
   strongly_supported: "border-st-high/25 bg-st-high/[0.07]",
   supported: "border-st-cred/25 bg-st-cred/[0.07]",
@@ -148,14 +191,24 @@ const STATUS_TINT = {
   pending: "border-st-cred/20 bg-st-cred/[0.05]",
 };
 
-function ScoreHalf({ value, label, level, tone }) {
+function ScoreTile({ value, label, level, tone }) {
   const amber = tone === "uncertainty";
+  const share = value == null ? 0 : Math.max(0, Math.min(100, value)) / 100;
   return (
-    <div className={cx("flex min-w-0 items-center gap-2 px-3 py-2", amber && "rounded-br-[15px] bg-warn-soft")}>
-      <span className={cx("num fsd-40 font-extrabold leading-none", amber ? "text-warn-ink" : "text-primary")}>{value ?? "—"}</span>
+    <div className="cp-score-tile flex min-w-0 items-center gap-2 px-2.5 pb-3 pt-2 max-[359px]:gap-1.5 max-[359px]:px-2" data-tone={tone}>
+      <span className={cx("cp-score-num num fsd-36 font-extrabold leading-none max-[359px]:fsd-30", amber ? "text-warn-ink" : "text-primary")}>{value ?? "—"}</span>
       <span className={cx("min-w-0 fs-12.5 font-bold leading-tight", amber ? "text-warn-ink" : "text-primary")}>
         {label}
         {level && <span className="block font-semibold text-muted">{level}</span>}
+      </span>
+      {/* the tile's bottom edge is a meter: how far the score reaches from 0 to 100 (the number says it in text) */}
+      <span className="cp-score-meter" aria-hidden>
+        <m.span
+          className="cp-score-fill"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: share }}
+          transition={{ duration: REVEAL.ringDuration, ease: [0.2, 0, 0, 1], delay: REVEAL.details }}
+        />
       </span>
     </div>
   );
@@ -167,9 +220,9 @@ function Results({ r, onWhy }) {
   return (
     <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={enter()}>
       {/* No overflow clipping (corners are rounded on the parts instead), so the "Why" link keeps its 44 px tap area. */}
-      <div className={cx("mx-3 mt-3 rounded-2xl border", STATUS_TINT[res.status] || STATUS_TINT.pending)}>
+      <div className="cp-score-card mx-3 mt-3 rounded-2xl">
         <m.div
-          className={cx("-m-px flex items-center justify-between gap-2 rounded-t-2xl px-3 py-1.5 text-white", st.color)}
+          className={cx("flex items-center justify-between gap-2 rounded-t-2xl px-3 py-1.5 text-white", st.color)}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2, delay: REVEAL.details }}
@@ -182,9 +235,9 @@ function Results({ r, onWhy }) {
             Why this score?
           </button>
         </m.div>
-        <div className="grid grid-cols-2">
-          <ScoreHalf value={res.credibility_display} label="Credibility" level={res.credibility_level} tone="credibility" />
-          <ScoreHalf value={res.uncertainty_display} label="Uncertainty" level={res.uncertainty_level} tone="uncertainty" />
+        <div className={cx("grid grid-cols-2 gap-1.5 rounded-b-2xl border border-t-0 p-1.5", STATUS_TINT[res.status] || STATUS_TINT.pending)}>
+          <ScoreTile value={res.credibility_display} label="Credibility" level={res.credibility_level} tone="credibility" />
+          <ScoreTile value={res.uncertainty_display} label="Uncertainty" level={res.uncertainty_level} tone="uncertainty" />
         </div>
       </div>
       <VoteTiles votes={res.votes} />

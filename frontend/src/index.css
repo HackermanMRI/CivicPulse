@@ -343,6 +343,68 @@
     }
   }
 
+  /* Category chip on report photos: clear Liquid Glass over media (see CategoryChip in Report.jsx). A dark dimming
+     tint keeps the white label readable over bright photos; light blur (8 px, animated in through --chip-blur) and
+     saturation; a rim and a top specular edge stand in for edge lensing; a shadow for lift. Same fallbacks as .glass:
+     "Reduce transparency" (data-glass="off"), more contrast, or no backdrop-filter support give the solid
+     category-coloured chip. */
+  .cp-chip-glass {
+    --chip-blur: 8px;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04)), rgb(12 18 24 / 0.42);
+    -webkit-backdrop-filter: blur(var(--chip-blur)) saturate(180%) brightness(0.92);
+    backdrop-filter: blur(var(--chip-blur)) saturate(180%) brightness(0.92);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.22),
+      inset 0 1px 0 rgb(255 255 255 / 0.5),
+      inset 0 -1px 0 rgb(255 255 255 / 0.1),
+      0 6px 16px -6px rgb(0 0 0 / 0.55);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  }
+  .cp-chip-sheen {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.38) 50%, transparent);
+    transform: translateX(-110%);
+  }
+  :root[data-glass="off"] .cp-chip-glass {
+    background: var(--cat);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 6px 14px -6px rgb(0 0 0 / 0.5);
+    text-shadow: none;
+  }
+  :root[data-glass="off"] .cp-chip-sheen {
+    display: none;
+  }
+  /* on the solid fallback chip the icon disc would match the chip, so it turns into a light disc again */
+  :root[data-glass="off"] .cp-chip-icon {
+    background: rgb(255 255 255 / 0.25);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .cp-chip-glass {
+      background: var(--cat);
+    }
+    .cp-chip-icon {
+      background: rgb(255 255 255 / 0.25);
+    }
+  }
+  @media (prefers-contrast: more) {
+    .cp-chip-glass {
+      background: var(--cat);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: inset 0 0 0 1.5px #fff;
+    }
+    .cp-chip-sheen {
+      display: none;
+    }
+    .cp-chip-icon {
+      background: rgb(255 255 255 / 0.25);
+    }
+  }
+
   /* Soft ambient light behind the top of feed-like pages (content layer, decoration only). */
   .ambient {
     position: absolute;
@@ -639,6 +701,60 @@
   ::view-transition-group(report-photo) {
     animation-duration: 320ms;
     animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Result score card (components/Report.jsx, Results). Each score sits on a raised tile: a light-to-tinted gradient,
+     a white top highlight, a darker bottom lip for depth, and a soft drop shadow in the tile's own colour. The lip is
+     also the meter (track + fill, scaled with transform only). Credibility uses the module colour, uncertainty amber. */
+  .cp-score-card {
+    box-shadow: 0 12px 26px -18px rgb(0 0 0 / 0.45);
+  }
+  .cp-score-tile {
+    --tile: var(--primary);
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tile) 4%, var(--surface)),
+      color-mix(in srgb, var(--tile) 12%, var(--surface))
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      0 1px 1px color-mix(in srgb, var(--tile) 22%, transparent),
+      0 6px 14px -8px color-mix(in srgb, var(--tile) 60%, transparent);
+  }
+  .cp-score-tile[data-tone="uncertainty"] {
+    --tile: var(--color-warn);
+  }
+  :root[data-theme="dark"] .cp-score-tile {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tile) 16%, var(--surface)),
+      color-mix(in srgb, var(--tile) 7%, var(--surface))
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 1px 1px rgb(0 0 0 / 0.4),
+      0 8px 16px -8px rgb(0 0 0 / 0.7);
+  }
+  .cp-score-num {
+    text-shadow: 0 2px 0 color-mix(in srgb, var(--tile) 16%, transparent);
+  }
+  .cp-score-meter {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 5px;
+    background: color-mix(in srgb, var(--tile) 18%, transparent);
+  }
+  .cp-score-fill {
+    display: block;
+    height: 100%;
+    transform-origin: left center;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--tile) 70%, var(--surface)), var(--tile));
+  }
+  :root[data-theme="dark"] .cp-score-meter {
+    background: color-mix(in srgb, var(--tile) 22%, transparent);
   }
 
   /* Profile cover (components/ProfileCover.jsx), "Horizon glow" (user's pick, 30 Nov 2026). The base styles are
