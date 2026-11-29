@@ -93,16 +93,23 @@ function Reputation({ r }) {
 }
 
 // Category chip on the feed photo (30 Nov 2026, user): a small one-line reminder, English name only; the open
-// report shows both names in full. When the card first scrolls into view the chip wipes in from left to right while
-// its icon pops in with one full turn. Clip-path on a 26 px chip and transform on the icon: cheap, no layout. With
-// reduced motion (OS or in-app) it simply appears.
+// report shows both names in full. It is clear Liquid Glass (user, 30 Nov): it floats over the photo, so it is the
+// one overlay allowed glass (the report card itself stays solid, V4). Clear variant rules: over media, with a dark
+// dimming tint, a bold white label, and the category colour kept on the icon disc (colour lives in the content, not
+// the glass). Styles and fallbacks are in index.css (.cp-chip-glass).
+//
+// Motion, once, when the card first scrolls into view: the glass materialises by its blur rising (lensing in, not a
+// fade) while it wipes in from left to right, the icon pops in with one full turn, the name slides in, and a light
+// sweep crosses the glass. Only clip-path, transform and one CSS variable animate, on a 26 px chip. With reduced
+// motion (OS or in-app) it simply appears.
 const CHIP_WIPE = {
-  hidden: { clipPath: "inset(0 100% 0 0 round 999px)" },
+  hidden: { clipPath: "inset(0 100% 0 0 round 999px)", "--chip-blur": "0px" },
   // the clip is removed at the end, so it no longer cuts off the chip's shadow
   shown: {
     clipPath: "inset(0 0% 0 0 round 999px)",
+    "--chip-blur": "8px",
     transitionEnd: { clipPath: "none" },
-    transition: { duration: 0.42, ease: [0.2, 0, 0, 1], delay: 0.05 },
+    transition: { duration: 0.46, ease: [0.2, 0, 0, 1], delay: 0.05 },
   },
 };
 const CHIP_ICON = {
@@ -113,24 +120,29 @@ const CHIP_TEXT = {
   hidden: { opacity: 0, x: -6 },
   shown: { opacity: 1, x: 0, transition: { duration: 0.24, ease: [0.2, 0, 0, 1], delay: 0.2 } },
 };
+const CHIP_SHEEN = {
+  hidden: { x: "-110%" },
+  shown: { x: "260%", transition: { duration: 0.8, ease: [0.4, 0, 0.2, 1], delay: 0.32 } },
+};
 
 function CategoryChip({ category }) {
   const still = useReducedMotionConfig();
   const anim = still ? { initial: false } : { initial: "hidden", whileInView: "shown", viewport: { once: true, amount: 0.8 } };
   // The in-view trigger sits on an unclipped wrapper: Chrome counts a clipped element as 0% visible, so a trigger on
-  // the clipped chip itself would never fire. The variants flow down to the chip, its icon and its text.
+  // the clipped chip itself would never fire. The variants flow down to the chip, its icon, text and light sweep.
   return (
     <m.span {...anim} className="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)]">
       <m.span
         variants={still ? undefined : CHIP_WIPE}
-        className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-cat py-[3px] pl-[3px] pr-2.5 text-white shadow-[0_6px_14px_-6px_rgb(0_0_0/0.5)]"
+        className="cp-chip-glass relative inline-flex min-w-0 items-center gap-1.5 overflow-hidden rounded-full py-[3px] pl-[3px] pr-2.5 text-white"
       >
-        <m.span variants={still ? undefined : CHIP_ICON} className="grid size-5 shrink-0 place-items-center rounded-full bg-white/25">
+        <m.span variants={still ? undefined : CHIP_ICON} className="cp-chip-icon grid size-5 shrink-0 place-items-center rounded-full bg-cat shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]">
           <Icon name={categoryIcon(category?.code)} className="size-3" strokeWidth={2.6} />
         </m.span>
         <m.span variants={still ? undefined : CHIP_TEXT} className="min-w-0 truncate fs-12.5 font-bold leading-none">
           {category?.name_en}
         </m.span>
+        {!still && <m.span variants={CHIP_SHEEN} className="cp-chip-sheen" aria-hidden />}
       </m.span>
     </m.span>
   );
