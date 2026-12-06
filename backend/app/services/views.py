@@ -82,6 +82,19 @@ class ViewContext:
         return v.role == "admin" or r.user_id == v.id or r.id in self.my_votes or r.report_type == "price"
 
 
+def who_can_see_results(db: Session, user_ids: list[uuid.UUID], r: Report) -> set[uuid.UUID]:
+    """The same rule as ViewContext.can_see_results, for many users and one report (used by notifications, so a
+    pinned report's new status reaches only people who may already see it; AUDIT M2)."""
+    ids = set(user_ids)
+    if not ids or r.report_type == "price":
+        return ids
+    out = {u for u in ids if u == r.user_id}
+    out |= {u for u, in db.query(Vote.voter_id).filter(Vote.report_id == r.id, Vote.replaced_at.is_(None),
+                                                        Vote.voter_id.in_(ids)).all()}
+    out |= {u for u, in db.query(User.id).filter(User.id.in_(ids), User.role == "admin").all()}
+    return out
+
+
 def _category(cat: Category | None) -> dict | None:
     return None if cat is None else {"id": cat.id, "code": cat.code, "name_en": cat.name_en, "name_bn": cat.name_bn}
 

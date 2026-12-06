@@ -32,12 +32,13 @@ def enqueue(job: str, *args: str) -> bool:
     The caller must commit before calling, because the job opens its own database session."""
     if any(not isinstance(a, str) for a in args):
         raise TypeError("job arguments must be strings (IDs only)")
-    from app.worker import jobs
+    from app.worker.safe_job import job_function
 
-    if not hasattr(jobs, job):
+    fn = job_function(job)            # only functions defined in app.worker.jobs (the same rule as the worker, N2)
+    if fn is None:
         raise ValueError(f"unknown job {job}")
     if settings.JOBS_INLINE:
-        getattr(jobs, job)(*args)
+        fn(*args)
         return True
     try:
         _get_queue().enqueue(f"app.worker.jobs.{job}", *args, job_timeout=600, result_ttl=3600, failure_ttl=86400)

@@ -14,6 +14,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from geoalchemy2 import Geometry
 from sqlalchemy import cast, func, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import ratelimit
@@ -26,7 +27,7 @@ from app.routers.capture import check_token
 from app.routers.reports import _evidence, visible_report
 from app.scoring.components import vote_weight, Vote as EngineVote
 from app.services import photos
-from app.services.pipeline import _reuse_hit
+from app.services.pipeline import find_reuse
 from app.services.reputation import reputation_of
 from app.services.views import report_detail
 from app.worker.queue import enqueue
@@ -95,7 +96,7 @@ def vote(
         if photo is None:
             raise HTTPException(status_code=422, detail="An on-the-spot vote needs a photo. Open the camera.")
         tok = check_token(db, capture_token, user, "verification", report.id)
-        stored = photos.intake(photo)
+        stored = photos.prepare(photo)             # checked and hashed in memory; written only on success (K3)
         tok.used_at = now_utc()
         if point is None or distance is None or distance > params.votes.on_spot_radius_m:
             notes.append("not within 100 m of the report")
@@ -103,45 +104,51 @@ def vote(
             notes.append("photo taken before the report was posted")
         else:
             proven = "on_spot"
+    copied = None
+    if stored is not None and proven == "on_spot":
+        copied = find_reuse(db, stored.sha256, stored.phash)
+        if copied is not None:
+            # A copied verification photo proves nothing: the vote counts only for what GPS proves, and the photo is
+            # neither shown as a comment nor kept. The *report* is not hidden: otherwise anyone could hide someone
+            # else's report by re-uploading its photo as a "verification" (finding F-4).
+            proven = "same_ward" if in_ward else "far_away"
+            notes.append("the photo matches an earlier photo")
     verified = min(mode, proven, key=lambda m: RANK[m])
     if decision == "fixed_now" and verified != "on_spot":
         raise HTTPException(status_code=422, detail="\"Fixed now\" needs an on-the-spot check: " + ", ".join(notes or ["GPS missing"]))
     if old is not None and verified != "on_spot":
+        # Checked BEFORE the earlier vote is replaced, so a failed upgrade (a copied photo too) keeps it (K2).
         raise HTTPException(status_code=422, detail="Upgrade failed: " + ", ".join(notes or ["GPS missing"]) + ". Your earlier vote is kept.")
 
     rep = reputation_of(db, user.id)
     weight = vote_weight(EngineVote(str(user.id), str(device.id), verified, decision, rep.alpha, rep.beta),
                          params.votes.mode_weights)
     now = now_utc()
-    if old is not None:
-        old.replaced_at = now
-        # The replaced vote's reputation result must not count twice (N2).
-        db.execute(update(ReputationEvent).where(ReputationEvent.vote_id == old.id, ReputationEvent.superseded_at.is_(None))
-                   .values(superseded_at=now))
+    keep = stored if verified == "on_spot" else None
+    try:
+        if old is not None:
+            old.replaced_at = now
+            # The replaced vote's reputation result must not count twice (N2).
+            db.execute(update(ReputationEvent).where(ReputationEvent.vote_id == old.id, ReputationEvent.superseded_at.is_(None))
+                       .values(superseded_at=now))
+            db.flush()
+        v = Vote(report_id=report.id, voter_id=user.id, device_id=device.id, decision=decision, mode_claimed=mode,
+                 mode_verified=verified, distance_m=distance, gps_accuracy_m=accuracy if point else None, in_ward=in_ward,
+                 weight_at_vote=weight, created_at=now)
+        db.add(v)
         db.flush()
-    v = Vote(report_id=report.id, voter_id=user.id, device_id=device.id, decision=decision, mode_claimed=mode,
-             mode_verified=verified, distance_m=distance, gps_accuracy_m=accuracy if point else None, in_ward=in_ward,
-             weight_at_vote=weight, created_at=now)
-    db.add(v)
-    db.flush()
-    if stored is not None and verified == "on_spot":
-        ev = _evidence(db, stored, "verification_photo", tok.id, vote_id=v.id)
-        db.flush()
-        hit = _reuse_hit(db, ev)
-        if hit is not None:
-            # A copied verification photo proves nothing. The vote drops to what GPS proves and the photo is
-            # not shown as a comment. The *report* is not hidden: otherwise anyone could hide someone else's
-            # report by re-uploading its photo as a "verification" (finding F-4).
-            v.mode_verified = "same_ward" if in_ward else "far_away"
-            if decision == "fixed_now":
-                raise HTTPException(status_code=422, detail="This photo matches an earlier photo. Take a new one.")
-            v.weight_at_vote = vote_weight(EngineVote(str(user.id), str(device.id), v.mode_verified, decision,
-                                                      rep.alpha, rep.beta), params.votes.mode_weights)
-            db.delete(ev)
+        if keep is not None:
+            _evidence(db, keep, "verification_photo", tok.id, vote_id=v.id)
+        if copied is not None:
             audit(db, actor_id=None, action="vote.photo_reuse", entity="vote", entity_id=v.id,
-                  after={"matched_evidence": str(hit.id), "mode_verified": v.mode_verified},
+                  after={"matched_evidence": str(copied.id), "mode_verified": v.mode_verified},
                   reason="verification photo matched a stored photo (W1, V9)")
-    db.commit()
+        photos.commit_with(db, keep)
+    except IntegrityError:
+        # A double tap: both requests found no earlier vote (nothing to lock yet); the unique index on the active
+        # vote stopped the second insert (L7).
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You already voted. You can only upgrade to an on-the-spot vote.")
     enqueue("rescore_report", str(report.id), "upgrade" if old is not None else "vote")
     db.refresh(report)
     out = report_detail(db, user, report)

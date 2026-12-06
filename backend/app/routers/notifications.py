@@ -18,7 +18,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.deps import _bearer, current_user, get_db
+from app.core import ratelimit
+from app.core.deps import _bearer, current_user, get_db, token_ended
+from app.core.params import get_params
 from app.core.timeutil import now_utc
 from app.core.tokens import decode_token
 from app.models import Notification, Report, User
@@ -103,8 +105,13 @@ async def stream(request: Request):
             u = db.get(User, uuid.UUID(user_id))
         except ValueError:
             u = None
-        if u is None or u.state in ("deleted", "suspended"):
+        if u is None or u.state in ("deleted", "suspended") or token_ended(u, payload):
             raise HTTPException(status_code=401, detail="Not signed in")
+    # Each stream holds a connection and a Redis subscription for up to 15 minutes: cap them per person (AUDIT L6).
+    # The counter also expires on its own, so a crashed worker cannot leak slots for ever.
+    slot = f"stream:{user_id}"
+    if not ratelimit.acquire_slot(slot, get_params().auth.streams_per_user, get_params().sessions.access_minutes * 60 + 60):
+        raise HTTPException(status_code=429, detail="Too many open live connections. Close another tab.")
 
     async def events():
         import redis.asyncio as aioredis
@@ -135,5 +142,12 @@ async def stream(request: Request):
             await pubsub.aclose()
             await r.aclose()
 
-    return StreamingResponse(events(), media_type="text/event-stream",
+    async def guarded():
+        try:
+            async for chunk in events():
+                yield chunk
+        finally:
+            ratelimit.release_slot(slot)
+
+    return StreamingResponse(guarded(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

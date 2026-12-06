@@ -164,7 +164,7 @@ def test_deleted_account_profile_and_photo_are_gone(citizens, db):
     rel = db.get(User, a.id).avatar_path
     rid = a.civic().json()["id"]
     _vote(b, rid)
-    assert a.client.delete("/api/me", headers=a.h).status_code == 204
+    assert a.client.request("DELETE", "/api/me", headers=a.h, json={"password": "correct horse 1"}).status_code == 204
     assert b.get(f"/api/people/{a.id}").status_code == 404
     assert not (Path(settings.UPLOAD_DIR) / rel).exists()
     db.expire_all()

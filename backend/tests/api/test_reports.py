@@ -166,7 +166,9 @@ def _admin(client, db):
     db.add(User(phone="+8801744444444", phone_verified=True, display_name="Admin", role="admin",
                 pass_hash=hash_password("admin pass 123")))
     db.commit()
-    code = client.post("/api/auth/login", json={"phone": "+8801744444444", "password": "admin pass 123"}).json()["dev_code"]
+    from tests.api.conftest import otp_code
+    r = client.post("/api/auth/login", json={"phone": "+8801744444444", "password": "admin pass 123"})
+    code = otp_code(r, "+8801744444444", "admin")
     token = client.post("/api/auth/login/admin", json={"phone": "+8801744444444", "password": "admin pass 123",
                                                        "code": code}).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}

@@ -21,6 +21,7 @@ from app.services import photos, places
 from app.core.tokens import revoke_all_for_user
 from app.models import Commodity, Consent, PriceWatch, Report, ReputationEvent, SavedPost, User, UserAddress, Vote, Ward
 from app.scoring.reputation import to_display
+from app.security.passwords import verify_password
 from app.services.reputation import reputation_of
 
 router = APIRouter(prefix="/api/me", tags=["Me"])
@@ -101,6 +102,10 @@ class ProfilePatch(Strict):
 class AddressIn(Strict):
     kind: Literal["home", "work", "other"]
     ward_id: int | None = None
+
+
+class DeleteIn(Strict):
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ConsentIn(Strict):
@@ -241,8 +246,22 @@ def delete_avatar(user: User = Depends(current_user), db: Session = Depends(get_
 
 
 @router.delete("", status_code=204)
-def delete_me(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Anonymise (Q31): reports stay and show "reporter unavailable"."""
+def delete_me(body: DeleteIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Anonymise (Q31): reports stay and show "reporter unavailable". Needs the password, so a borrowed phone or a
+    stolen 15-minute access token cannot delete the account for good (AUDIT L8).
+
+    The device rows stay linked to the deleted account on purpose (decision recorded in docs/AUDIT.md, L8): "one
+    account per device" (C11) is an anti-Sybil rule, and freeing the device would let one phone delete and re-create
+    accounts to shed a bad reputation."""
+    a = get_params().auth
+    key = f"delete:{user.id}"
+    if ratelimit.blocked({key: a.delete_fail_per_user}, a.window_s):
+        raise HTTPException(status_code=429, detail="Too many wrong passwords. Try again in 10 minutes.")
+    if not verify_password(body.password, user.pass_hash):
+        ratelimit.fail({key: a.delete_fail_per_user}, a.window_s)
+        audit(db, actor_id=user.id, action="user.delete_failed", entity="user", entity_id=user.id, ip=client_ip(request))
+        db.commit()
+        raise HTTPException(status_code=403, detail="That password is wrong. Your account was not deleted.")
     before = {"state": user.state}
     user.display_name = None
     user.phone = None

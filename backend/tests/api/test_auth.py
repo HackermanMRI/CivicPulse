@@ -1,7 +1,7 @@
 """Sign-up, login, sessions and the security checklist items for auth (spec §8 "Security tests")."""
 from app.models import CollusionAlert, User
 from app.security.passwords import hash_password
-from tests.api.conftest import Citizen
+from tests.api.conftest import Citizen, otp_code
 
 
 def test_signup_login_and_profile(client, ward):
@@ -45,13 +45,19 @@ def test_sixth_otp_attempt_is_locked(client):
     assert codes[5].status_code == 429
 
 
-def test_refresh_rotation_and_reuse_revokes_family(client, ward):
+def test_refresh_rotation_and_reuse_revokes_family(client, ward, db):
+    from datetime import timedelta
+    from app.core.tokens import sha256
+    from app.models import RefreshToken
     Citizen(client, "+8801711111111", ward)
     first = client.cookies.get("cp_refresh")
     r = client.post("/api/auth/refresh")
     assert r.status_code == 200
     second = client.cookies.get("cp_refresh")
     assert second and second != first
+    old = db.query(RefreshToken).filter_by(token_hash=sha256(first)).one()
+    old.revoked_at -= timedelta(minutes=1)                               # past the two-tab grace window (AUDIT M8)
+    db.commit()
     client.cookies.set("cp_refresh", first, path="/api/auth")            # replay the rotated token
     assert client.post("/api/auth/refresh").status_code == 401
     client.cookies.set("cp_refresh", second, path="/api/auth")           # the whole family is now dead
@@ -76,7 +82,7 @@ def test_admin_needs_otp_every_login(client, db):
     db.commit()
     r = client.post("/api/auth/login", json={"phone": "+8801744444444", "password": "admin pass 123"})
     assert r.status_code == 200 and r.json()["otp_required"] is True and "access_token" not in r.json()
-    code = r.json()["dev_code"]
+    code = otp_code(r, "+8801744444444", "admin")                       # from the SMS outbox, never the answer (H1)
     r = client.post("/api/auth/login/admin", json={"phone": "+8801744444444", "password": "admin pass 123", "code": code})
     assert r.status_code == 200
     token = r.json()["access_token"]

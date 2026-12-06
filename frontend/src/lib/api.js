@@ -47,9 +47,15 @@ function message(data, status) {
   return "Something went wrong. Please try again.";
 }
 
+// One refresh at a time across ALL tabs of this site (Web Locks), so two tabs never send the same refresh cookie at
+// once; the server also has a short grace window for browsers without Web Locks (docs/AUDIT.md M8).
+function oneTabAtATime(fn) {
+  return navigator.locks?.request ? navigator.locks.request("cp-refresh", fn) : fn();
+}
+
 export async function refresh() {
   if (!refreshing) {
-    refreshing = fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" })
+    refreshing = oneTabAtATime(() => fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" }))
       .then(async (r) => {
         if (!r.ok) throw new ApiError(r.status, "Session ended");
         const data = await r.json();

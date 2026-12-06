@@ -16,4 +16,5 @@ ENV CONFIG_PATH=/config/civicpulse.yaml MODELS_DIR=/models
 RUN useradd --create-home --uid 10001 civicpulse && mkdir -p /data/uploads && chown -R civicpulse /data /app
 USER civicpulse
 
-CMD ["sh", "-c", "rq worker civicpulse --serializer rq.serializers.JSONSerializer --url \"$REDIS_URL\""]
+# --job-class: the worker runs only functions from app.worker.jobs, whatever a queued job asks for (docs/AUDIT.md N2).
+CMD ["sh", "-c", "rq worker civicpulse --serializer rq.serializers.JSONSerializer --job-class app.worker.safe_job.SafeJob --url \"$REDIS_URL\""]

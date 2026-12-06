@@ -174,6 +174,9 @@ class SessionsCfg(_Strict):
     access_minutes: int = Field(ge=1)
     refresh_days: int = Field(ge=1)
     admin_refresh_days: int = Field(ge=1)
+    # Two tabs that refresh at the same moment send the same cookie. A token rotated less than this many seconds ago
+    # gets a fresh sibling instead of revoking the whole family (AUDIT M8). 0 turns the grace window off.
+    refresh_grace_seconds: int = Field(default=10, ge=0, le=60)
 
 
 class OtpCfg(_Strict):
@@ -187,6 +190,11 @@ class UploadsCfg(_Strict):
     max_side_px: int = Field(gt=0)
     max_pixels: int = Field(gt=0)
     phash_threshold: int = Field(default=6, ge=0, le=32)
+    # AUDIT L4. JPEGs are decoded at a reduced size (Pillow draft mode), so `max_pixels` costs little memory for them.
+    # PNG and WebP must be decoded in full: about 3 bytes per pixel, so they get a lower cap. The in-app camera
+    # always sends JPEG. At most `decode_slots` photos are decoded at once in each API process.
+    max_pixels_lossless: int = Field(default=16_000_000, gt=0)
+    decode_slots: int = Field(default=2, ge=1, le=16)
 
 
 class ProfileCfg(_Strict):
@@ -196,6 +204,35 @@ class ProfileCfg(_Strict):
     # The app shrinks every photo on the phone first (768 px JPEG), so people never meet a size limit. This cap only
     # protects the server from oversized direct API uploads; the pixel limit (uploads.max_pixels) still applies.
     avatar_max_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
+
+
+class AuthCfg(_Strict):
+    """Sign-in limits (AUDIT M3, M4, L2, L6). Defaults live here so config/civicpulse.yaml (and its hash) need not
+    change. Only FAILED logins count. A stranger's wrong guesses block only their own phone/IP/device mix, so they
+    cannot lock the owner out; the per-phone cap still stops slow guessing spread over many IPs and device ids."""
+    window_s: int = Field(default=600, ge=60)
+    login_fail_per_attempt_source: int = Field(default=5, ge=1)   # per phone + IP + device id
+    login_fail_per_phone: int = Field(default=20, ge=1)           # per phone, from anywhere
+    login_fail_per_ip: int = Field(default=50, ge=1)              # per IP; generous: at the defence one Wi-Fi = one IP
+    otp_per_phone_and_ip: int = Field(default=3, ge=1)
+    otp_per_phone: int = Field(default=10, ge=1)
+    otp_per_ip: int = Field(default=10, ge=1)
+    # Wrong codes per phone and purpose, across ALL codes sent (AUDIT N1). Each code allows only a few tries, but a new
+    # code gives new tries, so without this cap a stranger could make thousands of guesses a day at a reset code.
+    otp_fail_per_phone: int = Field(default=10, ge=1)
+    otp_fail_window_s: int = Field(default=3600, ge=60)
+    new_devices_per_user: int = Field(default=3, ge=1)            # devices first seen in `new_devices_days`
+    new_devices_days: int = Field(default=30, ge=1)
+    streams_per_user: int = Field(default=5, ge=1)                # open live (SSE) streams at once
+    delete_fail_per_user: int = Field(default=5, ge=1)            # wrong passwords on "Delete account"
+
+
+class CaptureCfg(_Strict):
+    """Server-side caps on fresh capture tokens (AUDIT L9). A renewal keeps its chain and does not count; a retake or a
+    new chain does, so a modified client that never sends `retake_of` is still limited."""
+    report_per_day: int = Field(default=10, ge=1)                  # 1 civic report a day, with retakes and cancels
+    price_photo_per_day: int = Field(default=60, ge=1)
+    verification_per_report: int = Field(default=6, ge=1)
 
 
 class Category(_Strict):
@@ -242,6 +279,8 @@ class Params(_Strict):
     otp: OtpCfg
     uploads: UploadsCfg
     profile: ProfileCfg = Field(default_factory=ProfileCfg)
+    auth: AuthCfg = Field(default_factory=AuthCfg)
+    capture: CaptureCfg = Field(default_factory=CaptureCfg)
     categories: list[Category] = Field(min_length=2)
     clip_unrelated_prompt: str
     ml: MlCfg

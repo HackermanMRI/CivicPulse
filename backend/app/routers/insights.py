@@ -170,6 +170,12 @@ def map_points(days: int | None = Query(None, ge=1, le=366), start: date | None 
     since, until = _window(days, start, end)
     g = cast(Report.location, Geometry)
     q = _result_filters(_civic(db, since, until, category, ward_id), status, show_resolved)
+    if status not in ("all", "credible") and user.role != "admin":
+        # A single-status filter would name the exact status of every report it returns, which is a blind-voting
+        # oracle (AUDIT M1). It only narrows the reports whose status this viewer may already see: the ones they
+        # posted or voted on. W18 (presence under "Credible") is unchanged.
+        mine = select(Vote.report_id).where(Vote.voter_id == user.id, Vote.replaced_at.is_(None))
+        q = q.filter(or_(Report.user_id == user.id, Report.id.in_(mine)))
     rows = q.join(Category, Category.id == Report.category_id) \
         .with_entities(Report, Category.code, Category.name_en, func.ST_Y(g), func.ST_X(g)) \
         .order_by(Report.submitted_at).limit(5000).all()

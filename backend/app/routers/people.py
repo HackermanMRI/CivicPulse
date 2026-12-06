@@ -1,6 +1,8 @@
 """Public profiles (UI v2). A person's profile opens only for someone who has already voted on one of that person's
-reports (or for the person themself and admins). So a profile can never shape a vote: blind voting (T4, D1) stays
-intact. Everyone else gets 404, the same answer as for an unknown id, so ids can't be probed (no IDOR oracle).
+reports (or for the person themself and admins). Reputation and the count of credible reports are shown only to the
+person themself and admins: otherwise one vote would reveal them before every later vote on this person's reports
+(AUDIT M9), so a profile can never shape a vote and blind voting (T4, D1) stays intact. Everyone else gets 404,
+the same answer as for an unknown id, so ids can't be probed (no IDOR oracle).
 
 Never public: phone, consents, and the email unless the person switched "show email" on. Areas (home/work wards)
 are shown, by the user's decision of 26 Nov 2026.
@@ -43,15 +45,21 @@ def _target(db: Session, viewer: User, user_id: uuid.UUID) -> User:
 @router.get("/{user_id}")
 def profile(user_id: uuid.UUID, viewer: User = Depends(current_user), db: Session = Depends(get_db)):
     t = _target(db, viewer, user_id)
-    rep = reputation_of(db, t.id)
-    return {
+    out = {
         "id": str(t.id), "display_name": t.display_name, "is_seed": t.is_seed, "member_since": t.created_at.isoformat(),
         "is_me": t.id == viewer.id, **public_fields(t),
         "email": t.email if (t.email_public or t.id == viewer.id) else None,
-        "reputation": {"display": to_display(rep.rep), "uncertainty_display": to_display(rep.uncertainty)},
         "stats": profile_stats(db, t.id),
         # Never the feed areas (user_addresses): only the owner sees those, on their own Feed areas page.
     }
+    if t.id == viewer.id or viewer.role == "admin":
+        rep = reputation_of(db, t.id)
+        out["reputation"] = {"display": to_display(rep.rep), "uncertainty_display": to_display(rep.uncertainty)}
+    else:
+        # One vote opens the profile for good, so a reputation (or a count of credible reports) shown here would
+        # follow the voter to this person's NEXT reports, before they vote on them (AUDIT M9, T4).
+        out["stats"].pop("credible_reports", None)
+    return out
 
 
 @router.get("/{user_id}/avatar")

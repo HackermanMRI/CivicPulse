@@ -55,17 +55,47 @@ def auto_hide() -> int:
         return n
 
 
+MAX_PROCESS_ATTEMPTS = 5
+
+
 def requeue_pending(older_than_minutes: str = "2") -> int:
-    """Reports still pending after a few minutes lost their job (Redis restart, worker down)."""
-    from app.worker.queue import enqueue
+    """Reports still pending after a few minutes lost their job (Redis restart, worker down). Oldest first, and at
+    most MAX_PROCESS_ATTEMPTS times each: a report whose job always fails is left for an admin instead of being
+    re-queued for ever, where it could crowd out new reports (AUDIT L3)."""
+    from app.core.audit import audit
+    from app.worker import queue
 
     cutoff = now_utc() - timedelta(minutes=int(older_than_minutes))
     with SessionLocal() as db:
-        ids = [str(r) for r, in db.query(Report.id).filter(Report.status == "pending", Report.submitted_at <= cutoff,
-                                                            Report.visibility != "admin_hidden").limit(200).all()]
+        rows = (db.query(Report).filter(Report.status == "pending", Report.submitted_at <= cutoff,
+                                        Report.visibility != "admin_hidden",
+                                        Report.process_attempts < MAX_PROCESS_ATTEMPTS)
+                .order_by(Report.submitted_at).limit(200).with_for_update(skip_locked=True).all())
+        for r in rows:
+            r.process_attempts += 1
+            if r.process_attempts == MAX_PROCESS_ATTEMPTS:
+                log.warning("report %s: last automatic retry (%d)", r.id, r.process_attempts)
+                audit(db, actor_id=None, action="report.retry_limit", entity="report", entity_id=r.id,
+                      reason=f"still pending after {MAX_PROCESS_ATTEMPTS} re-queues; no more automatic retries")
+        ids = [str(r.id) for r in rows]
+        db.commit()
     for rid in ids:
-        enqueue("process_report", rid)
+        queue.enqueue("process_report", rid)
     return len(ids)
+
+
+def refresh_after_hide(report_id: str) -> str:
+    """A report was hidden: recompute its price cell, or the other reports of its event, without it (AUDIT K1)."""
+    with SessionLocal() as db:
+        pipeline.after_visibility_change(db, uuid.UUID(report_id))
+        report = db.get(Report, uuid.UUID(report_id))
+        if report is not None and report.report_type == "price":
+            from app.models import PriceDetail
+            db.flush()
+            d = db.get(PriceDetail, report.id)
+            analytics.price_alert_check(db, d.commodity_id, d.market_id)
+        db.commit()
+        return "ok" if report else "missing"
 
 
 def mark_live() -> None:

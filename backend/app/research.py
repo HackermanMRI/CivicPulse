@@ -7,6 +7,9 @@ DEMO records (`is_seed`) are always excluded, and scores made from DEMO-syntheti
     label-agreement       Cohen's κ on the two independent label sets, before discussion
     export-eval           frozen evaluation table: components, statuses, labels, stratified split
     import-reference      TCB / DAM / field reference price bands (information only, never evidence, Q26)
+
+Consent (AUDIT M5): only reports, and on-the-spot photos, of people whose NEWEST research_use consent is "granted" and
+whose account is not deleted are exported. Text cells that a spreadsheet would run as a formula are written as text.
 """
 from __future__ import annotations
 
@@ -17,14 +20,14 @@ import shutil
 from collections import defaultdict
 from pathlib import Path
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import audit
 from app.core.timeutil import DHAKA
 from app.models import (
-    Category, Commodity, ReferencePrice, Evidence, Label, LabelFinal, LabelImportBatch, Market, PriceDetail, Report, ScoringRun,
-    TrustScore, Vote,
+    Category, Commodity, Consent, ReferencePrice, Evidence, Label, LabelFinal, LabelImportBatch, Market, PriceDetail, Report,
+    ScoringRun, TrustScore, User, Vote,
 )
 from app.services import photos
 from app.services.views import latlon_map
@@ -39,8 +42,35 @@ class ResearchError(ValueError):
     pass
 
 
+def consenting_users():
+    """Users who may be in research files: their newest research_use consent says yes and the account is not
+    deleted (deleting an account withdraws research use, as the profile page tells people)."""
+    newest = (select(Consent.user_id, Consent.granted)
+              .where(Consent.purpose == "research_use")
+              .distinct(Consent.user_id)
+              .order_by(Consent.user_id, Consent.created_at.desc(), Consent.id.desc())
+              .subquery())
+    return (select(newest.c.user_id).join(User, User.id == newest.c.user_id)
+            .where(newest.c.granted.is_(True), User.state != "deleted"))
+
+
+FORMULA_START = ("=", "+", "-", "@", chr(9), chr(13))          # chr(9) is a tab, chr(13) a carriage return
+
+
+def cell(value):
+    """A CSV value that Excel / LibreOffice show as text: a leading ' stops = + - @ from starting a formula."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
+
+
+def _safe(row: dict) -> dict:
+    return {k: cell(v) for k, v in row.items()}
+
+
 def real_reports(db: Session, include_hidden: bool = True):
-    q = db.query(Report).filter(Report.is_seed.is_(False), Report.status != "pending")
+    q = db.query(Report).filter(Report.is_seed.is_(False), Report.status != "pending",
+                                Report.user_id.in_(consenting_users()))
     if not include_hidden:
         q = q.filter(Report.visibility == "visible")
     return q.order_by(Report.submitted_at)
@@ -61,7 +91,8 @@ def export_for_labelling(db: Session, out_dir: Path, include_hidden: bool = True
         files = []
         evs = db.query(Evidence).filter(Evidence.report_id == r.id, Evidence.kind.in_(("report_photo", "product_photo"))).all()
         evs += (db.query(Evidence).join(Vote, Vote.id == Evidence.vote_id)
-                .filter(Vote.report_id == r.id, Vote.replaced_at.is_(None), Vote.mode_verified == "on_spot").all())
+                .filter(Vote.report_id == r.id, Vote.replaced_at.is_(None), Vote.mode_verified == "on_spot",
+                        Vote.voter_id.in_(consenting_users())).all())
         for ev in evs:
             name = f"{r.id}_{ev.kind}_{ev.id.hex[:8]}.jpg"
             shutil.copyfile(photos.abs_path(ev.file_path), out_dir / "photos" / name)
@@ -76,7 +107,7 @@ def export_for_labelling(db: Session, out_dir: Path, include_hidden: bool = True
             c = coms[d.commodity_id]
             row.update(commodity=f"{c.name_en} ({c.variant}, per {c.unit})", market=mkts[d.market_id].name_en,
                        price_bdt=str(d.price_bdt))
-        rows.append(row)
+        rows.append(_safe(row))
     with (out_dir / "reports.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()) if rows else ["report_id"])
         w.writeheader()
@@ -223,7 +254,7 @@ def export_eval(db: Session, out_path: Path, val_fraction: float = 0.4, seed: in
             row[f"{k}_availability"] = t.availability if t else "unavailable"
             if k in ("text", "image"):
                 row[f"{k}_model"] = (t.model_version or "") if t else ""
-        rows.append(row)
+        rows.append(_safe(row))
     rng = random.Random(seed)
     strata = defaultdict(list)
     for row in rows:

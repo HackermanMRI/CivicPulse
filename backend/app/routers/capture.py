@@ -2,6 +2,10 @@
 
 A token is asked for when the in-app camera opens. `captured_at` is fixed at that moment and copied,
 never reset, when the token is renewed; a retake starts a new chain (at most `retakes_per_report`).
+
+The server also caps fresh tokens (anything but a renewal) per purpose and day, or per report for verification
+photos, so a client that never sends `retake_of` is still limited (AUDIT L9). A token proves WHEN the camera screen
+opened, not that the uploaded bytes came from the camera: capture time is a soft signal (the metadata component).
 """
 from __future__ import annotations
 
@@ -11,12 +15,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core import ratelimit
 from app.core.deps import device_hash, get_db, require_citizen, require_device
 from app.core.params import get_params
-from app.core.timeutil import now_utc
+from app.core.timeutil import dhaka_date, dhaka_day_bounds, now_utc
 from app.models import CaptureToken, Report, User
 
 router = APIRouter(prefix="/api/capture-tokens", tags=["Capture"])
@@ -47,6 +52,22 @@ def check_token(db: Session, token_id: uuid.UUID | None, user: User, purpose: st
     return tok
 
 
+def _check_fresh_limit(db: Session, user: User, body: TokenIn) -> None:
+    cap = get_params().capture
+    q = db.query(func.count(CaptureToken.id)).filter(CaptureToken.user_id == user.id, CaptureToken.purpose == body.purpose,
+                                                     CaptureToken.renewed_from_id.is_(None))
+    if body.purpose == "verification":
+        limit, q = cap.verification_per_report, q.filter(CaptureToken.report_id == body.report_id)
+        msg = "You took enough photos for this report."
+    else:
+        start, end = dhaka_day_bounds(dhaka_date())
+        limit = cap.report_per_day if body.purpose == "report" else cap.price_photo_per_day
+        q = q.filter(CaptureToken.issued_at >= start, CaptureToken.issued_at < end)
+        msg = "You opened the camera too many times today. Try again tomorrow."
+    if q.scalar() >= limit:
+        raise HTTPException(status_code=429, detail=msg)
+
+
 @router.post("", status_code=201)
 def issue(body: TokenIn, user: User = Depends(require_citizen), db: Session = Depends(get_db),
           dev_hash: str | None = Depends(device_hash)):
@@ -67,6 +88,8 @@ def issue(body: TokenIn, user: User = Depends(require_citizen), db: Session = De
     captured_at, retake, renewed_from = now, 1, None
     if body.renew_token_id and body.retake_of:
         raise HTTPException(status_code=422, detail="Choose renew or retake, not both")
+    if not body.renew_token_id:
+        _check_fresh_limit(db, user, body)
     prev_id = body.renew_token_id or body.retake_of
     if prev_id:
         prev = db.get(CaptureToken, prev_id)

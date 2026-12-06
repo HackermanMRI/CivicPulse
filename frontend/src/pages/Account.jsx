@@ -7,7 +7,7 @@ import { Icon, categoryIcon } from "../components/icons.jsx";
 import { ReportDialog } from "../components/Report.jsx";
 import { Badges, Completeness, EditProfile, PhotoEditor, ProfileHeader, StatTiles } from "./People.jsx";
 import { Shell } from "../components/Shell.jsx";
-import { Button, DemoBadge, Dialog, ErrorState, Segmented, Skeleton, StateBlock, StatusChip, Switch, Tabs, cx } from "../components/ui.jsx";
+import { Button, DemoBadge, Dialog, ErrorState, Segmented, Skeleton, StateBlock, StatusChip, Switch, Tabs, cx, inputCls } from "../components/ui.jsx";
 import { api } from "../lib/api.js";
 import { ago, bdt, fmtDate, fmtRelDay, fmtTime, initials } from "../lib/format.js";
 import { Link, MODULE_KEY, moduleFromPath, navigate, useRoute } from "../lib/router.jsx";
@@ -259,6 +259,55 @@ function Permissions({ open, onClose, consents }) {
   );
 }
 
+function DeleteAccount({ open, onClose, onDelete }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setPassword("");
+      setError(null);
+    }
+  }, [open]);
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await onDelete(password);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={open} onClose={onClose} title="Delete account">
+      <form onSubmit={submit} className="space-y-4">
+        <p className="fs-15 text-ink/85">
+          Your name, photo and profile details are removed, and your reports stay, shown as “reporter unavailable”. Research use of your reports stops. This phone can't be used for a new CityPulse account afterwards. This cannot be undone.
+        </p>
+        <label htmlFor="delete-password" className="block font-bold">
+          Type your password to confirm
+        </label>
+        <input id="delete-password" type="password" className={inputCls} autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
+        {error && (
+          <p role="alert" className="fs-15 font-semibold text-err">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-3">
+          <Button type="button" kind="soft" className="flex-1" onClick={onClose}>
+            Keep my account
+          </Button>
+          <Button kind="danger" className="flex-1" busy={busy} disabled={!password}>
+            Delete for good
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 // Appearance (UI v2): saved on this phone only. "Reduce transparency" exists because Safari has no system setting
 // the web can read for it; "Reduce motion" mirrors the phone's own setting for people who want it only here.
 function Appearance() {
@@ -310,15 +359,11 @@ export function Profile() {
     loadMe().catch(() => {});
   };
 
-  async function remove() {
-    if (!window.confirm("Delete your account? Your name, photo and profile details are removed. Your reports stay, shown as “reporter unavailable”. This cannot be undone.")) return;
-    try {
-      await api("/api/me", { method: "DELETE" });
-      await signOut();
-      navigate("/login", { replace: true });
-    } catch (e) {
-      toast(e.message, "error");
-    }
+  // The server asks for the password before it deletes anything (docs/AUDIT.md L8).
+  async function remove(password) {
+    await api("/api/me", { method: "DELETE", body: { password } });
+    await signOut();
+    navigate("/login", { replace: true });
   }
 
   return (
@@ -420,7 +465,7 @@ export function Profile() {
                           navigate("/login", { replace: true });
                         }}
                       />
-                      <RowLink title="Delete account" sub={"Your name, photo and profile details are removed. Your reports stay, shown as “reporter unavailable”."} danger onClick={remove} />
+                      <RowLink title="Delete account" sub={"Your name, photo and profile details are removed. Your reports stay, shown as “reporter unavailable”."} danger onClick={() => setDialog("delete")} />
                     </ul>
                   </section>
                 </>
@@ -431,6 +476,7 @@ export function Profile() {
       )}
       <ReportDialog id={open} onClose={() => setOpen(null)} />
       <HowReputation open={dialog === "rep"} onClose={() => setDialog(null)} />
+      <DeleteAccount open={dialog === "delete"} onClose={() => setDialog(null)} onDelete={remove} />
       <Permissions open={dialog === "perm"} onClose={() => setDialog(null)} consents={me?.consents} />
       <Dialog open={dialog === "lang"} onClose={() => setDialog(null)} title="Language">
         <p className="fs-16 leading-relaxed">The app is in English for now. Categories and wards also show their Bangla names. A full Bangla interface is planned.</p>

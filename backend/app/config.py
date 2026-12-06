@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     DEV_MODE: bool = False                          # shows the mock OTP on screen (Q32); never on in production
     OTP_TO_CONSOLE: bool = False                    # print each OTP in the api log so the host can read it out
     FRONTEND_ORIGIN: str = "https://localhost"     # comma-separated list, e.g. "https://localhost,https://192.168.0.105"
+    # Peers allowed to tell us the real client IP in X-Real-IP (AUDIT L12): host names (resolved, e.g. the nginx
+    # container) or IP addresses, comma-separated. Anyone else is identified by the address of the connection itself.
+    TRUSTED_PROXIES: str = "nginx"
     UPLOAD_DIR: str = "/data/uploads"
     CONFIG_PATH: str | None = None                  # defaults to config/civicpulse.yaml
     IP_HASH_SALT: str = Field(min_length=16)

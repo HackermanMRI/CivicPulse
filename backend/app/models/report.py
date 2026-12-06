@@ -90,6 +90,8 @@ class Report(Base):
     visibility_reason: Mapped[str | None] = mapped_column(Text)
     visibility_changed_at: Mapped[datetime | None] = ts()
     is_seed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)  # DEMO data (N13)
+    # How often the scheduler re-queued this report while it stayed pending (migration 0004, AUDIT L3).
+    process_attempts: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0", nullable=False)
 
     __table_args__ = (
         CheckConstraint("alpha >= 1 AND beta >= 1", name="ck_reports_beta_prior"),

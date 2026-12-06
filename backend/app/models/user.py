@@ -43,6 +43,7 @@ class User(Base):
     avatar_updated_at: Mapped[datetime | None] = ts()
     name_changed_at: Mapped[datetime | None] = ts()
     suspended_at: Mapped[datetime | None] = ts()
+    tokens_valid_after: Mapped[datetime | None] = ts()   # access tokens issued earlier are refused (AUDIT N3)
     created_at: Mapped[datetime] = created_at()
     deleted_at: Mapped[datetime | None] = ts()
 

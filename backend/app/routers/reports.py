@@ -63,6 +63,9 @@ def submit_civic(
     cat = db.query(Category).filter_by(code=category, active=True).first()
     if cat is None:
         raise HTTPException(status_code=422, detail="Choose a category from the list")
+    # Lock this person's row first, so two reports sent at the same moment are counted one after the other and
+    # the daily limit cannot be raced (AUDIT L1). NO KEY UPDATE: inserts that reference the user are not blocked.
+    db.query(User.id).filter(User.id == user.id).with_for_update(key_share=True).one()
     start, end = dhaka_day_bounds(dhaka_date())
     today = db.query(func.count(Report.id)).filter(Report.user_id == user.id, Report.report_type == "civic",
                                                    Report.submitted_at >= start, Report.submitted_at < end).scalar()
@@ -70,7 +73,7 @@ def submit_civic(
         raise HTTPException(status_code=429, detail="You can post one civic report per day. Try again tomorrow.")
     tok = check_token(db, capture_token, user, "report")
     point = _coords(lat, lon, accuracy, required=True)
-    stored = photos.intake(photo)               # magic bytes, size, pixels, re-encode, hashes
+    stored = photos.prepare(photo)              # magic bytes, size, pixels, re-encode, hashes (not on disk yet)
     now = now_utc()
     tok.used_at = now
     report = Report(user_id=user.id, report_type="civic", category_id=cat.id, description=description.strip(),
@@ -79,7 +82,7 @@ def submit_civic(
     db.add(report)
     db.flush()
     _evidence(db, stored, "report_photo", tok.id, report_id=report.id)
-    db.commit()
+    photos.commit_with(db, stored)              # the file is written only together with its row (K3)
     enqueue("process_report", str(report.id))
     db.refresh(report)
     return {"id": str(report.id), "status": report.status}
@@ -119,7 +122,10 @@ def submit_price(
     seen_day = dhaka_date(observed_at)
     if observed_at > now or (dhaka_date(now) - seen_day).days > params.prices.max_days_back:
         raise HTTPException(status_code=422, detail="Date seen must be today or up to 7 days back, never in the future")
-    dup = db.query(Report.id).join(PriceDetail, PriceDetail.report_id == Report.id).filter(
+    # Same lock as civic reports (L1): two price reports sent at once are counted one after the other, so the
+    # "1 per product, market and day" rule holds and the second gets 429 instead of a 500 (AUDIT N5).
+    db.query(User.id).filter(User.id == user.id).with_for_update(key_share=True).one()
+    dup =db.query(Report.id).join(PriceDetail, PriceDetail.report_id == Report.id).filter(
         Report.user_id == user.id, PriceDetail.commodity_id == com.id, PriceDetail.market_id == mkt.id,
         PriceDetail.observed_date == seen_day).count()
     if dup >= params.limits.price_per_cell_per_day:
@@ -129,8 +135,8 @@ def submit_price(
     stored_photo = stored_receipt = None
     if photo is not None or receipt is not None:
         tok = check_token(db, capture_token, user, "price_photo")
-        stored_photo = photos.intake(photo) if photo is not None else None
-        stored_receipt = photos.intake(receipt) if receipt is not None else None
+        stored_photo = photos.prepare(photo) if photo is not None else None
+        stored_receipt = photos.prepare(receipt) if receipt is not None else None
         tok.used_at = now
     report = Report(user_id=user.id, report_type="price", location=point, gps_accuracy_m=accuracy if point else None,
                     capture_token_id=tok.id if tok else None, device_id=device.id, submitted_at=now,
@@ -143,7 +149,7 @@ def submit_price(
         _evidence(db, stored_photo, "product_photo", tok.id, report_id=report.id)
     if stored_receipt:
         _evidence(db, stored_receipt, "receipt", tok.id, report_id=report.id)   # stored only, never scored (T9)
-    db.commit()
+    photos.commit_with(db, stored_photo, stored_receipt)
     enqueue("process_report", str(report.id))
     return {"id": str(report.id), "status": "pending"}
 

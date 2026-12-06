@@ -23,6 +23,8 @@ os.environ.update({
     "DEV_MODE": "true", "JOBS_INLINE": "true", "COOKIE_SECURE": "false", "UPLOAD_DIR": _UPLOADS,
     "REDIS_URL": os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:1/0"),        # unreachable → memory rate limits
     "MODELS_DIR": tempfile.mkdtemp(prefix="cp-test-models-"),
+    # The test client stands in for nginx, so tests may set X-Real-IP to act as different phones (L12).
+    "TRUSTED_PROXIES": "testclient",
 })
 
 from alembic import command  # noqa: E402
@@ -57,6 +59,24 @@ def clean(schema):
         conn.execute(text("TRUNCATE " + ", ".join(f'"{t}"' for t in wipe) + " RESTART IDENTITY CASCADE"))
     ratelimit.reset_memory()
     yield
+
+
+OUTBOX: dict[tuple[str, str], str] = {}
+
+
+@pytest.fixture(autouse=True)
+def sms_outbox(monkeypatch):
+    """The mock SMS gateway: every OTP the API "sends" lands here, keyed by (phone, purpose)."""
+    from app.routers import auth
+    OUTBOX.clear()
+    monkeypatch.setattr(auth, "_deliver", lambda phone, purpose, code: OUTBOX.__setitem__((phone, purpose), code),
+                        raising=False)
+    yield OUTBOX
+
+
+def otp_code(response, phone: str, purpose: str) -> str:
+    """The code the phone owner received (the SMS outbox); falls back to the on-screen demo code."""
+    return OUTBOX.get((phone, purpose)) or response.json()["dev_code"]
 
 
 @pytest.fixture
@@ -106,7 +126,7 @@ class Citizen:
         self.device = uuid.uuid4().hex + uuid.uuid4().hex
         r = client.post("/api/auth/otp/request", json={"phone": phone, "purpose": "signup"})
         assert r.status_code == 200, r.text
-        code = r.json()["dev_code"]
+        code = otp_code(r, phone, "signup")
         r = client.post("/api/auth/otp/verify", json={"phone": phone, "purpose": "signup", "code": code})
         assert r.status_code == 200, r.text
         r = client.post("/api/auth/register", headers={"X-Device-Id": self.device}, json={

@@ -11,7 +11,8 @@ import uuid
 from datetime import timedelta
 
 from geoalchemy2 import Geometry
-from sqlalchemy import cast, func, or_, select
+from sqlalchemy import cast, func, literal, or_, select
+from sqlalchemy.dialects.postgresql import BIT
 from sqlalchemy.orm import Session
 
 from app.core.audit import audit
@@ -30,8 +31,8 @@ from app.scoring.engine import CivicInputs, PriceInputs, ScoreResult, base_credi
 from app.scoring.prices import CellReport, outlier_flags, verified_price
 from app.services import notify as N
 from app.services.labels import status_label
-from app.services.photos import hamming
 from app.services.reputation import add_duplicate, reputation_of, set_outcome
+from app.services.views import who_can_see_results
 
 log = logging.getLogger("civicpulse.pipeline")
 SCORING_VERSION = "1.1-F1"          # 1.1: weighted votes as direct evidence (F-1)
@@ -92,16 +93,22 @@ def ward_for_point(db: Session, report: Report) -> tuple[int | None, str]:
     return None, "none"
 
 
-def _reuse_hit(db: Session, ev: Evidence) -> Evidence | None:
-    """Exact SHA-256 or pHash near-copy of any other stored photo (W1, M1)."""
-    exact = db.query(Evidence).filter(Evidence.sha256 == ev.sha256, Evidence.id != ev.id).first()
+def find_reuse(db: Session, sha256: str, phash: str, exclude_id: uuid.UUID | None = None) -> Evidence | None:
+    """Exact SHA-256 or pHash near-copy of any stored photo (W1, M1). The Hamming distance is computed inside
+    PostgreSQL (XOR of the two bit strings, then bit_count), so no photo hash is loaded into Python (AUDIT K5).
+    Works before the new photo is saved, so a copy can be refused without writing anything."""
+    q = db.query(Evidence)
+    if exclude_id is not None:
+        q = q.filter(Evidence.id != exclude_id)
+    exact = q.filter(Evidence.sha256 == sha256).first()
     if exact:
         return exact
-    thr = get_params().uploads.phash_threshold
-    for other_id, other_hash in db.query(Evidence.id, Evidence.phash).filter(Evidence.id != ev.id).all():
-        if other_hash and hamming(str(ev.phash), str(other_hash)) <= thr:
-            return db.get(Evidence, other_id)
-    return None
+    dist = func.bit_count(Evidence.phash.op("#")(cast(literal(str(phash)), BIT(64))))
+    return q.filter(dist <= get_params().uploads.phash_threshold).order_by(dist).first()
+
+
+def _reuse_hit(db: Session, ev: Evidence) -> Evidence | None:
+    return find_reuse(db, ev.sha256, str(ev.phash), ev.id)
 
 
 def _assign_event(db: Session, report: Report) -> str | None:
@@ -207,10 +214,11 @@ def _notify_status_change(db: Session, report: Report, old_status: str | None) -
     if report.user_id:
         N.notify(db, report.user_id, "own_report_status",
                  {"text": f"Your {what} report is now {label}.", "status": report.status}, report.id)
-    for uid in N.pinned_by(db, report.id):
-        if uid != report.user_id:
-            N.notify(db, uid, "pinned_report_status",
-                     {"text": f"A {what} report you pinned is now {label}.", "status": report.status}, report.id)
+    pinners = [uid for uid in N.pinned_by(db, report.id) if uid != report.user_id]
+    # Pinning needs no vote, so the new status goes only to pinners who may already see it (AUDIT M2).
+    for uid in who_can_see_results(db, pinners, report):
+        N.notify(db, uid, "pinned_report_status",
+                 {"text": f"A {what} report you pinned is now {label}.", "status": report.status}, report.id)
 
 
 def _apply_reputation(db: Session, report: Report, result: ScoreResult, votes_by_key: dict[str, Vote]) -> None:
@@ -355,21 +363,45 @@ def rescore(db: Session, report_id: uuid.UUID, trigger: str) -> Report | None:
 
 
 def check_resolved(db: Session, report: Report) -> bool:
-    """Three on-the-spot "Fixed now" votes from different devices across the event mark it Resolved (N3)."""
+    """Three on-the-spot "Fixed now" votes from different PEOPLE (and different devices) across the event mark it
+    Resolved (N3). Device ids are made by the browser, so one person with three ids must not count three times
+    (AUDIT M4)."""
     if report.event_id is None:
         return False
     ev = db.get(Event, report.event_id)
     if ev is None or ev.resolved_at is not None:
         return False
-    devices = {d for d, in db.query(Vote.device_id).join(Report, Report.id == Vote.report_id).filter(
+    rows = db.query(Vote.voter_id, Vote.device_id).join(Report, Report.id == Vote.report_id).filter(
         Report.event_id == ev.id, Vote.replaced_at.is_(None), Vote.decision == "fixed_now",
-        Vote.mode_verified == "on_spot").all()}
-    if len(devices) >= get_params().votes.fixed_now_to_resolve:
+        Vote.mode_verified == "on_spot").all()
+    voters = {v for v, _ in rows if v is not None}
+    devices = {d for _, d in rows if d is not None}
+    need = get_params().votes.fixed_now_to_resolve
+    if len(voters) >= need and len(devices) >= need:
         ev.resolved_at = now_utc()
         audit(db, actor_id=None, action="event.resolved", entity="event", entity_id=ev.id,
-              after={"fixed_now_devices": len(devices)})
+              after={"fixed_now_voters": len(voters), "fixed_now_devices": len(devices)})
         return True
     return False
+
+
+def after_visibility_change(db: Session, report_id: uuid.UUID) -> None:
+    """A report was hidden (admin or hourly auto-hide): everything it fed into is computed again without it
+    (AUDIT K1). A price report leaves its cell (verified price, outliers); a civic report stops corroborating the
+    other reports of its event."""
+    report = db.get(Report, report_id)
+    if report is None or report.status == "pending":
+        return
+    if report.report_type == "price":
+        detail = db.get(PriceDetail, report.id)
+        update_price_cell(db, detail.commodity_id, detail.market_id, detail.observed_date)
+        return
+    if report.event_id is not None:
+        ev = db.get(Event, report.event_id)
+        if ev is not None and ev.resolved_at is None:
+            for other_id, in db.query(Report.id).filter(Report.event_id == report.event_id, Report.id != report.id,
+                                                        Report.visibility == "visible").all():
+                rescore(db, other_id, "recompute")
 
 
 # ---------------- price ----------------
@@ -503,4 +535,7 @@ def auto_hide_check(db: Session) -> int:
         r.visibility, r.visibility_reason, r.visibility_changed_at = "auto_hidden", "Still unverified after 7 days", now_utc()
         audit(db, actor_id=None, action="report.auto_hide", entity="report", entity_id=r.id,
               reason="requires_more_verification and u >= 0.80 after 7 days (T1)")
+    db.flush()
+    for r in rows:
+        after_visibility_change(db, r.id)                      # its cell and event no longer count it (K1)
     return len(rows)

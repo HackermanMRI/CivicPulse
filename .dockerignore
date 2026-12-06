@@ -11,3 +11,4 @@ exports
 tiles
 docker/certs
 .env
+**/.env

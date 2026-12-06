@@ -138,7 +138,8 @@ function safeHost(url) {
 export function StatTiles({ stats, extra = [] }) {
   const tiles = [
     [stats.civic_reports, "Reports"],
-    [stats.credible_reports, "Rated credible"],
+    // Only your own profile (and admins) get this count: on someone else's it would hint at their next report's result (AUDIT M9).
+    ...(stats.credible_reports !== undefined ? [[stats.credible_reports, "Rated credible"]] : []),
     [stats.votes, "Checks given"],
     [stats.on_spot_votes, "On the spot"],
     ...extra,
@@ -180,8 +181,11 @@ const BADGES = [
   { id: "rep", icon: "award", title: "High reputation", text: "Reputation 70 or more", need: 70, value: (s, rep) => rep?.display ?? 0 },
 ];
 
+// Badges that come from reputation or credible reports are left out when the server does not send those (other people's profiles).
+const HIDDEN_UNLESS = { credible: (s) => s.credible_reports !== undefined, rep: (s, rep) => Boolean(rep) };
+
 export function Badges({ stats, rep }) {
-  const list = BADGES.map((b) => {
+  const list = BADGES.filter((b) => !HIDDEN_UNLESS[b.id] || HIDDEN_UNLESS[b.id](stats, rep)).map((b) => {
     const v = Math.min(b.need, b.value(stats, rep) || 0);
     return { ...b, v, done: v >= b.need };
   }).sort((a, b) => Number(b.done) - Number(a.done));

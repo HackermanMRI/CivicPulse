@@ -169,6 +169,8 @@ def hide(report_id: uuid.UUID, body: Reason, request: Request, admin: User = Dep
     audit(db, actor_id=admin.id, action="report.hide", entity="report", entity_id=r.id, before=before,
           after={"visibility": "admin_hidden"}, reason=body.reason, ip=client_ip(request))
     db.commit()
+    if r.status != "pending":
+        enqueue("refresh_after_hide", str(r.id))     # its price cell / event are computed again without it (K1)
     return {"ok": True, "visibility": r.visibility}
 
 
