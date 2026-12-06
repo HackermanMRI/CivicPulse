@@ -28,7 +28,7 @@ backend/uploads/
 /exports/
 /data/
 /tiles/*.pmtiles
-Files/
+/Files/
 
 # Model weights and evaluation outputs (prepared on your own machine, never committed)
 /models/
